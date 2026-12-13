@@ -634,6 +634,23 @@ html[data-lib-theme="eink"] .nav-icon-density-large   { content: url('/images/de
   transition: opacity 110ms ease;
 }
 .book-grid.grid-exit { opacity: 0; }
+/* Section header shown above each series in the "Grouped by series" sort */
+.series-group-header {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  gap: .75rem;
+  flex-wrap: wrap;
+  margin-top: 1rem;
+  padding-bottom: .4rem;
+  border-bottom: 1px solid var(--color-border);
+}
+.series-group-header:first-child { margin-top: 0; }
+.series-group-title { margin: 0; font-size: 1.15rem; font-weight: 700; }
+.series-group-sub { font-size: .85rem; color: var(--color-text-muted); }
+.series-group-header-link { cursor: pointer; }
+.series-group-header-link:hover .series-group-title,
+.series-group-header-link:focus-visible .series-group-title { color: var(--color-accent); }
 .book-grid.density-compact { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: .75rem; }
 .book-grid.density-normal  { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 1.25rem; }
 .book-grid.density-large   { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1.5rem; }

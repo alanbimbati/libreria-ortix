@@ -130,8 +130,56 @@ function sortBooks(list) {
       const bn = parseFloat(b.series_number) || 0;
       return an - bn;
     }); break;
+    case 'series_grouped': sorted.sort((a, b) => {
+      // Libri in serie prima (per nome serie, poi numero), libri singoli in fondo per autore/titolo
+      if (!a.series_name !== !b.series_name) return a.series_name ? -1 : 1;
+      if (!a.series_name) return (a.author || '').localeCompare(b.author || '') || a.title.localeCompare(b.title);
+      const sc = a.series_name.localeCompare(b.series_name);
+      if (sc !== 0) return sc;
+      return (parseFloat(a.series_number) || 0) - (parseFloat(b.series_number) || 0);
+    }); break;
   }
   return sorted;
+}
+
+// Inserts a header item before each series (and before the standalone books) so the grid renders
+// one section per series, in reading order. Header items carry __header and no id.
+function withSeriesHeaders(sorted) {
+  const out = [];
+  let current;
+  for (let i = 0; i < sorted.length; i++) {
+    const b = sorted[i];
+    const key = b.series_name || '';
+    if (key !== current) {
+      current = key;
+      let n = 0;
+      while (i + n < sorted.length && (sorted[i + n].series_name || '') === key) n++;
+      const authors = [...new Set(sorted.slice(i, i + n).map(x => x.author).filter(Boolean))];
+      out.push({
+        __header: true,
+        series: key,
+        title: key || t('library.standalone_books'),
+        sub: [key && authors.length === 1 ? authors[0] : '', t('library.series_group_count', { n })].filter(Boolean).join(' · '),
+      });
+    }
+    out.push(b);
+  }
+  return out;
+}
+
+function _makeSeriesHeader(item) {
+  const el = document.createElement('div');
+  el.className = 'series-group-header';
+  el.innerHTML = `<h3 class="series-group-title">${escHtml(item.title)}</h3><div class="series-group-sub">${escHtml(item.sub)}</div>`;
+  if (item.series) {
+    el.classList.add('series-group-header-link');
+    el.tabIndex = 0;
+    el.title = t('library.series_filter_title');
+    const open = () => filterBySeries(item.series);
+    el.addEventListener('click', open);
+    el.addEventListener('keydown', e => { if (e.key === 'Enter') open(); });
+  }
+  return el;
 }
 
 // Renders a showProgressToast() counter as MB instead of raw bytes for offline downloads.
@@ -311,7 +359,7 @@ function _appendGridChunk() {
 
   const chunk = _gridList.slice(_gridOffset, _gridOffset + GRID_CHUNK);
   const frag  = document.createDocumentFragment();
-  chunk.forEach((book, ci) => frag.appendChild(_makeCard(book, _gridOffset + ci, isEink)));
+  chunk.forEach((book, ci) => frag.appendChild(book.__header ? _makeSeriesHeader(book) : _makeCard(book, _gridOffset + ci, isEink)));
   grid.appendChild(frag);
   _gridOffset += chunk.length;
 
@@ -1672,7 +1720,9 @@ function applyFilter() {
     );
   }
 
-  const sorted = sortBooks(list);
+  let sorted = sortBooks(list);
+  if (!seriesFilter && document.getElementById('sort-select')?.value === 'series_grouped')
+    sorted = withSeriesHeaders(sorted);
   const grid   = document.getElementById('book-grid');
   const isEink = document.documentElement.dataset.libTheme === 'eink';
 
