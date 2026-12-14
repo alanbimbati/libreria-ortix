@@ -76,6 +76,8 @@
   "library.sort_series_grouped": "Nach Serie gruppiert",
   "library.standalone_books": "Einzelbände",
   "library.series_group_count": "{n} Bücher",
+  "library.format_all": "Alle",
+  "library.format_filter": "Nach Format filtern",
   "library.btn_edit": "Bearbeiten",
   "library.add_book": "Buch hinzufügen",
   "library.upload_file": "Datei hochladen",

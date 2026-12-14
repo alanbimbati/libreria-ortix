@@ -76,6 +76,8 @@
   "library.sort_series_grouped": "按系列分组",
   "library.standalone_books": "独立作品",
   "library.series_group_count": "{n} 本",
+  "library.format_all": "全部",
+  "library.format_filter": "按格式筛选",
   "library.btn_edit": "编辑",
   "library.add_book": "添加书籍",
   "library.upload_file": "上传文件",

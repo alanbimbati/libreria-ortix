@@ -34,6 +34,21 @@ let selectedBooks       = new Set();
 let seriesFilter        = null; // active series name filter
 let _autoOpenDone       = false; // fire auto-open-last only once per page load
 let sortBeforeSeriesFilter = null; // sort value saved before auto-switching to series_asc
+let formatFilter = localStorage.getItem('library-format') || ''; // '' = all formats, else 'epub' / 'pdf'
+
+// Shelves remember their own sort, defaulting to one section per series; the other views
+// (all library, currently reading, downloaded) keep the global 'library-sort'.
+function sortStorageKey(shelfId = currentShelfId) {
+  return typeof shelfId === 'number' ? 'library-sort-shelf' : 'library-sort';
+}
+function restoreSortFor(shelfId) {
+  const select = document.getElementById('sort-select');
+  if (!select) return;
+  const fallback = typeof shelfId === 'number' ? 'series_grouped' : 'added_desc';
+  const saved = localStorage.getItem(sortStorageKey(shelfId)) || fallback;
+  select.value = Array.from(select.options).some(o => o.value === saved) ? saved : fallback;
+  resyncSortMenu('sort-select', 'sort-menu-list', 'sort-menu-label');
+}
 
 // ── Card context-menu state ───────────────────────────────────────────────────
 let _activeCardMenu = null; // { popup, btn, onOutsideClick, onEsc }
@@ -1579,6 +1594,8 @@ export async function openInfoModal(book, startTab = '') {
 export async function selectShelf(shelfId) {
   currentShelfId = shelfId;
   seriesFilter   = null;
+  sortBeforeSeriesFilter = null;
+  restoreSortFor(shelfId);
   updateSeriesFilterBar();
   setActive(shelfId);
   localStorage.setItem('br_active_shelf', String(shelfId));
@@ -1708,6 +1725,8 @@ function applyFilter() {
   } else if (currentShelfBookIds !== null) {
     list = list.filter(b => currentShelfBookIds.has(b.id));
   }
+
+  if (formatFilter) list = list.filter(b => (b.format || 'epub') === formatFilter);
 
   if (seriesFilter) {
     list = list.filter(b => b.series_name === seriesFilter);
@@ -2630,9 +2649,20 @@ export async function initLibrary() {
   initSortMenuFor('sort-select', 'sort-menu-btn', 'sort-menu-label', 'sort-menu-list');
   document.getElementById('sort-select').addEventListener('change', () => {
     if (sortBeforeSeriesFilter === null)
-      localStorage.setItem('library-sort', document.getElementById('sort-select').value);
+      localStorage.setItem(sortStorageKey(), document.getElementById('sort-select').value);
     applyFilter();
   });
+
+  // Format filter (all / EPUB / PDF)
+  const syncFormatBtns = () => document.querySelectorAll('.format-btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.format === formatFilter));
+  syncFormatBtns();
+  document.querySelectorAll('.format-btn').forEach(btn => btn.addEventListener('click', () => {
+    formatFilter = btn.dataset.format;
+    localStorage.setItem('library-format', formatFilter);
+    syncFormatBtns();
+    applyFilter();
+  }));
 
   // Edit mode
   document.getElementById('edit-mode-btn').addEventListener('click', () => {

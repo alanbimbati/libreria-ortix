@@ -593,6 +593,19 @@ body.is-offline #edit-mode-btn { opacity: 0.4; cursor: not-allowed; pointer-even
 .sidebar-item-warning { margin-left: auto; flex-shrink: 0; color: var(--warning, #d9822b); font-size: .9rem; }
 .sidebar-item-warning.hidden { display: none; }
 
+/* ── Format filter toggle (all / EPUB / PDF) ─────────────────────────────────── */
+.format-toggle {
+  display: flex; gap: .2rem; flex-shrink: 0;
+  border: 1px solid var(--color-border); border-radius: var(--radius); overflow: hidden;
+}
+.format-btn {
+  padding: .35rem .6rem; background: transparent; border: none;
+  color: var(--color-text-muted); cursor: pointer; font-size: .8rem; font-weight: 600; line-height: 1.2;
+  transition: background .15s, color .15s;
+}
+.format-btn:hover  { background: var(--color-border); color: var(--color-text); }
+.format-btn.active { background: var(--color-accent); color: #fff; }
+
 /* ── Grid density toggle ────────────────────────────────────────────────────── */
 .density-toggle {
   display: flex; gap: .2rem;
