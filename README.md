@@ -1,3 +1,7 @@
+> 🌱 **Libreria Ortix** is a fork of [Codexa](https://codeberg.org/thj/codexa) by Andrej Kralj (AGPL-3.0).
+> It adds a library grouped by series, an EPUB/PDF filter, a swipe from one shelf to the next and the Ortix look,
+> and ships its Android app as `dev.ortix.libreria` ([Zapstore](https://zapstore.dev)). All credit for Codexa goes to its author.
+
 # 📚 Codexa
 
 **Your own private reading platform for EPUB books _and_ comics — self-hosted, offline-capable, and built to sync with your e-reader.**

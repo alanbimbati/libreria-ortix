@@ -19,7 +19,7 @@ android {
     }
 
     defaultConfig {
-        applicationId "com.codexa.reader"
+        applicationId "dev.ortix.libreria"
         minSdk 26
         targetSdk 36
         versionCode 13
