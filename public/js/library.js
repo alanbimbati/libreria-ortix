@@ -151,7 +151,10 @@ function sortBooks(list) {
       if (!a.series_name) return (a.author || '').localeCompare(b.author || '') || a.title.localeCompare(b.title);
       const sc = a.series_name.localeCompare(b.series_name);
       if (sc !== 0) return sc;
-      return (parseFloat(a.series_number) || 0) - (parseFloat(b.series_number) || 0);
+      // Unnumbered items (articles, extras) go after the numbered volumes; ties by title (e.g. supplements)
+      const an = parseFloat(a.series_number), bn = parseFloat(b.series_number);
+      const nc = (isNaN(an) ? Infinity : an) - (isNaN(bn) ? Infinity : bn);
+      return (nc || 0) || a.title.localeCompare(b.title, undefined, { numeric: true });
     }); break;
   }
   return sorted;
