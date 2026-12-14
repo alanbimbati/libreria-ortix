@@ -1,6 +1,6 @@
 {
-  "name": "Codexa",
-  "short_name": "Codexa",
+  "name": "Libreria Ortix",
+  "short_name": "Libreria",
   "description": "Spletni bralnik e-knjig z OPDS in KOReader sinhronizacijo",
   "start_url": "/",
   "display": "fullscreen",

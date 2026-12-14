@@ -117,7 +117,7 @@ export function applyTranslations() {
   const titleKey = document.documentElement.dataset.i18nDocTitle;
   if (titleKey) {
     const v = _strings[titleKey];
-    if (v) document.title = `${v} — Codexa`;
+    if (v) document.title = `${v} — Libreria Ortix`;
   }
 }
 

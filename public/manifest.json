@@ -1,6 +1,6 @@
 {
-  "name": "Codexa",
-  "short_name": "Codexa",
+  "name": "Libreria Ortix",
+  "short_name": "Libreria",
   "description": "Lettore di ebook web con OPDS e sincronizzazione KOReader",
   "start_url": "/",
   "display": "fullscreen",
