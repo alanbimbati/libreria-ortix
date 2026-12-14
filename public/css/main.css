@@ -2696,6 +2696,10 @@ html[data-lib-theme="eink"] .book-series-badge,
   .library-toolbar-controls .density-toggle {
     align-self: center;
   }
+  .library-toolbar-controls .format-toggle {
+    grid-column: 1 / -1;
+  }
+  .library-toolbar-controls .format-toggle .format-btn { flex: 1; }
   .library-toolbar-controls .search-wrap {
     grid-column: 1 / -1;
     width: 100%;
