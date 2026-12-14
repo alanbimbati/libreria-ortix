@@ -34,7 +34,7 @@
     // on e-ink displays before JS applies the real theme.
     try {
       var _p = JSON.parse(localStorage.getItem('br_reader_prefs') || '{}');
-      var _bg = '#1a1a2e', _fg = '#9a9ab0';
+      var _bg = '#09090b', _fg = '#9a9ab0';
       if (_p.eink)                           { _bg = '#f5f5f5'; _fg = '#444'; }
       else if (_p.theme === 'light')         { _bg = '#f0f2f8'; _fg = '#555577'; }
       else if (_p.theme === 'sepia')         { _bg = '#f5efe0'; _fg = '#7a6a50'; }
@@ -185,7 +185,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="theme-color" content="#1a1a2e" />
+  <meta name="theme-color" content="#09090b" />
   <link rel="stylesheet" href="/css/main.css" />
   <link rel="stylesheet" href="/css/reader.css" />
 </head>

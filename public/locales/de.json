@@ -76,6 +76,8 @@
   "library.sort_series_grouped": "Nach Serie gruppiert",
   "library.standalone_books": "Einzelbände",
   "library.series_group_count": "{n} Bücher",
+  "library.swipe_next": "↑ Weiter ziehen für: {name}",
+  "library.swipe_release": "Loslassen zum Öffnen: {name}",
   "library.format_all": "Alle",
   "library.format_filter": "Nach Format filtern",
   "library.btn_edit": "Bearbeiten",

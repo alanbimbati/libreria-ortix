@@ -76,6 +76,8 @@
   "library.sort_series_grouped": "Agrupado por série",
   "library.standalone_books": "Livros avulsos",
   "library.series_group_count": "{n} livros",
+  "library.swipe_next": "↑ Continue a deslizar para: {name}",
+  "library.swipe_release": "Solte para abrir: {name}",
   "library.format_all": "Todos",
   "library.format_filter": "Filtrar por formato",
   "library.btn_edit": "Editar",

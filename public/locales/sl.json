@@ -76,6 +76,8 @@
   "library.sort_series_grouped": "Po serijah",
   "library.standalone_books": "Samostojne knjige",
   "library.series_group_count": "{n} knjig",
+  "library.swipe_next": "↑ Povleci še za: {name}",
+  "library.swipe_release": "Spusti za odpiranje: {name}",
   "library.format_all": "Vse",
   "library.format_filter": "Filtriraj po obliki",
   "library.btn_edit": "Uredi",

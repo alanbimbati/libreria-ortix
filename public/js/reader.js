@@ -67,8 +67,8 @@ const BIONIC_RELOAD_MAX_AGE_MS = 5 * 60 * 1000;
 
 // ── Themes ────────────────────────────────────────────────────────────────────
 const THEMES = {
-  dark:  { bg: '#111111', text: '#e0e0e0', link: '#e94560' },
-  light: { bg: '#f9f9f6', text: '#1a1a1a', link: '#c73652' },
+  dark:  { bg: '#111111', text: '#e0e0e0', link: '#6fcb55' },
+  light: { bg: '#f9f9f6', text: '#1a1a1a', link: '#2e7d23' },
   sepia: { bg: '#f1e8d0', text: '#3e2e1a', link: '#8b4513' },
   sepiaDark: { bg: '#c4b090', text: '#2e2014', link: '#7a3a10' },
   midnight:  { bg: '#0f172a', text: '#e2e8f0', link: '#38bdf8' },
@@ -147,8 +147,8 @@ const THEME_UI = {
     border:     'rgba(26,26,26,0.12)',
     text:       '#1a1a1a',
     textMuted:  '#6b6b6b',
-    accent:     '#c73652',
-    accentDark: '#a82843',
+    accent:     '#2e7d23',
+    accentDark: '#23661a',
     shadow:     '0 2px 8px rgba(20,20,20,.08), 0 4px 24px rgba(20,20,20,.12), 0 8px 40px rgba(20,20,20,.08)',
   },
   sepia: {
@@ -169,8 +169,8 @@ const THEME_UI = {
     border:     'rgba(224,224,224,0.12)',
     text:       '#e0e0e0',
     textMuted:  '#909090',
-    accent:     '#e94560',
-    accentDark: '#c73652',
+    accent:     '#34932a',
+    accentDark: '#287a20',
     shadow:     '0 2px 8px rgba(0,0,0,.3), 0 4px 24px rgba(0,0,0,.4), 0 8px 40px rgba(0,0,0,.25)',
   },
   sepiaDark: {

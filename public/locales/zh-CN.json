@@ -76,6 +76,8 @@
   "library.sort_series_grouped": "按系列分组",
   "library.standalone_books": "独立作品",
   "library.series_group_count": "{n} 本",
+  "library.swipe_next": "↑ 继续上滑：{name}",
+  "library.swipe_release": "松开打开：{name}",
   "library.format_all": "全部",
   "library.format_filter": "按格式筛选",
   "library.btn_edit": "编辑",

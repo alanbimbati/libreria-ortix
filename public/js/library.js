@@ -395,6 +395,67 @@ function _appendGridChunk() {
   }
 }
 
+// ── Swipe to the next shelf (Telegram-style) ─────────────────────────────────
+// At the end of a shelf, pulling up a bit further opens the next shelf in sidebar order.
+const SWIPE_NEXT_PX = 110;
+function _scrollParent(el) {
+  for (let p = el?.parentElement; p; p = p.parentElement) {
+    const oy = getComputedStyle(p).overflowY;
+    if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight) return p;
+  }
+  return document.scrollingElement || document.documentElement;
+}
+function _nextShelf() {
+  const list = getShelves() || [];
+  if (!list.length) return null;
+  if (typeof currentShelfId !== 'number') return list[0];
+  const i = list.findIndex(s => s.id === currentShelfId);
+  return i >= 0 && i < list.length - 1 ? list[i + 1] : null;
+}
+function initShelfSwipe() {
+  const panel = document.getElementById('panel-library');
+  const grid  = document.getElementById('book-grid');
+  if (!panel || !grid) return;
+  const hint = document.createElement('div');
+  hint.className = 'next-shelf-hint';
+  hint.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(hint);
+  let startY = null, pull = 0, next = null;
+  const atBottom = () => {
+    if (_gridOffset < _gridList.length) return false; // more cards still to load
+    const sc = _scrollParent(grid);
+    return sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 4;
+  };
+  const hide = () => { hint.classList.remove('visible', 'armed'); startY = null; pull = 0; };
+  panel.addEventListener('touchstart', e => {
+    hide();
+    if (e.touches.length !== 1 || editMode || seriesFilter || panel.classList.contains('hidden')) return;
+    next = _nextShelf();
+    if (next && atBottom()) startY = e.touches[0].clientY;
+  }, { passive: true });
+  panel.addEventListener('touchmove', e => {
+    if (!next || e.touches.length !== 1) return;
+    const y = e.touches[0].clientY;
+    if (startY === null) { if (atBottom()) startY = y; else return; }
+    pull = startY - y;
+    if (pull < 20) { hint.classList.remove('visible', 'armed'); return; }
+    const armed = pull >= SWIPE_NEXT_PX;
+    hint.style.setProperty('--pull', Math.min(pull / SWIPE_NEXT_PX, 1).toFixed(2));
+    hint.textContent = t(armed ? 'library.swipe_release' : 'library.swipe_next', { name: next.name });
+    hint.classList.add('visible');
+    hint.classList.toggle('armed', armed);
+  }, { passive: true });
+  const end = async () => {
+    const go = next && startY !== null && pull >= SWIPE_NEXT_PX;
+    hide();
+    if (!go) return;
+    await selectShelf(next.id);
+    _scrollParent(grid).scrollTo({ top: 0 });
+  };
+  panel.addEventListener('touchend', end, { passive: true });
+  panel.addEventListener('touchcancel', hide, { passive: true });
+}
+
 function renderGrid(list) {
   const grid       = document.getElementById('book-grid');
   const emptyState = document.getElementById('empty-state');
@@ -2650,6 +2711,7 @@ export async function initLibrary() {
       sortSelect.value = savedSort;
   }
   initSortMenuFor('sort-select', 'sort-menu-btn', 'sort-menu-label', 'sort-menu-list');
+  initShelfSwipe();
   document.getElementById('sort-select').addEventListener('change', () => {
     if (sortBeforeSeriesFilter === null)
       localStorage.setItem(sortStorageKey(), document.getElementById('sort-select').value);

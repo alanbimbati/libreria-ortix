@@ -2,16 +2,16 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
-  --color-bg:          #1a1a2e;
-  --color-surface:     #16213e;
-  --color-surface2:    #0f3460;
-  --color-accent:      #e94560;
-  --color-accent-dark: #c73652;
-  --color-text:        #e0e0e0;
-  --color-text-muted:  #9a9ab0;
-  --color-border:      #2a2a4a;
-  --color-success:     #4caf50;
-  --color-danger:      #e94560;
+  --color-bg:          #09090b;
+  --color-surface:     #18181b;
+  --color-surface2:    #27272a;
+  --color-accent:      #34932a;
+  --color-accent-dark: #287a20;
+  --color-text:        #fafafa;
+  --color-text-muted:  #a1a1aa;
+  --color-border:      #3f3f46;
+  --color-success:     #5bbf45;
+  --color-danger:      #ef4444;
   --radius:            8px;
   --radius-lg:         14px;
   --shadow:            0 4px 24px rgba(0,0,0,.4);
@@ -27,39 +27,41 @@
 /* Light theme */
 @media (prefers-color-scheme: light) {
   :root {
-    --color-bg:       #f0f2f8;
+    --color-bg:       #f4f6f1;
     --color-surface:  #ffffff;
-    --color-surface2: #e4e8f4;
-    --color-text:     #1a1a2e;
-    --color-text-muted: #555577;
-    --color-border:   #d0d4e8;
+    --color-surface2: #e8f1e1;
+    --color-text:     #18181b;
+    --color-text-muted: #52525b;
+    --color-border:   #d7ddd0;
+    --color-accent:      #2e7d23;
+    --color-accent-dark: #23661a;
   }
 }
 
 /* Library pages only: explicit theme overrides (sidebar-layout pages) */
 html[data-lib-theme="day"],
 .sidebar-layout[data-lib-theme="day"] {
-  --color-bg:          #f0f2f8;
+  --color-bg:          #f4f6f1;
   --color-surface:     #ffffff;
-  --color-surface2:    #e4e8f4;
-  --color-accent:      #c73652;
-  --color-accent-dark: #a82843;
-  --color-text:        #1a1a2e;
-  --color-text-muted:  #555577;
-  --color-border:      #d0d4e8;
-  --shadow:            0 4px 24px rgba(20,20,40,.12);
+  --color-surface2:    #e8f1e1;
+  --color-accent:      #2e7d23;
+  --color-accent-dark: #23661a;
+  --color-text:        #18181b;
+  --color-text-muted:  #52525b;
+  --color-border:      #d7ddd0;
+  --shadow:            0 4px 24px rgba(20,30,20,.12);
 }
 
 html[data-lib-theme="night"],
 .sidebar-layout[data-lib-theme="night"] {
-  --color-bg:          #1a1a2e;
-  --color-surface:     #16213e;
-  --color-surface2:    #0f3460;
-  --color-accent:      #e94560;
-  --color-accent-dark: #c73652;
-  --color-text:        #e0e0e0;
-  --color-text-muted:  #9a9ab0;
-  --color-border:      #2a2a4a;
+  --color-bg:          #09090b;
+  --color-surface:     #18181b;
+  --color-surface2:    #27272a;
+  --color-accent:      #34932a;
+  --color-accent-dark: #287a20;
+  --color-text:        #fafafa;
+  --color-text-muted:  #a1a1aa;
+  --color-border:      #3f3f46;
   --shadow:            0 4px 24px rgba(0,0,0,.4);
 }
 
@@ -2384,7 +2386,7 @@ html[data-lib-theme="eink"] .book-card-menu-btn:hover,
 .book-download-progress-bar {
   height: 100%;
   width: 0%;
-  background: var(--color-accent, #e94560);
+  background: var(--color-accent, #34932a);
   transition: width .15s linear;
 }
 
@@ -3653,3 +3655,17 @@ html.no-flexgap .sidebar-shelf-item > .shelf-count { margin-left: auto; }
 /* Vertical stacks — space subsequent children from the one above. */
 html.no-flexgap .nav-tile                > * + * { margin-top: .35rem; }
 html.no-flexgap .opds-welcome            > * + * { margin-top: .5rem; }
+
+/* ── Swipe to next shelf hint ─────────────────────────────────────────────── */
+.next-shelf-hint {
+  position: fixed; left: 50%; bottom: calc(1.25rem + var(--sab, env(safe-area-inset-bottom, 0px)));
+  transform: translate(-50%, 40px) scale(.9); opacity: 0; pointer-events: none; z-index: 60;
+  padding: .55rem 1.1rem; border-radius: 999px; font-weight: 600; font-size: .9rem; white-space: nowrap;
+  max-width: 90vw; overflow: hidden; text-overflow: ellipsis;
+  color: var(--color-text); background: var(--color-surface, #fff); border: 1px solid var(--color-border);
+  box-shadow: 0 6px 24px rgba(0,0,0,.18);
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--color-accent) 22%, transparent) calc(var(--pull, 0) * 100%), transparent 0);
+  transition: transform .15s ease, opacity .15s ease;
+}
+.next-shelf-hint.visible { opacity: 1; transform: translate(-50%, 0) scale(1); }
+.next-shelf-hint.armed   { background: var(--color-accent); color: #fff; border-color: var(--color-accent); }
