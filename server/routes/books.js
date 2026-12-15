@@ -11,6 +11,7 @@ const { PEEK_TTL_SECONDS, peekFilePath, deletePeekRow } = require('../utils/peek
 const bookorbit = require('../services/bookorbitSync');
 const { removeCoverIfUnused } = require('../utils/covers');
 const { logCompletion } = require('../utils/completions');
+const { bookScope, getUserState, setUserState } = require('../utils/library');
 
 // Aligned with BookOrbit's ReadStatus vocabulary so values sync 1:1.
 const VALID_READ_STATUS = ['', 'want_to_read', 'reading', 'rereading', 'on_hold', 'read', 'skimmed', 'abandoned'];
@@ -56,26 +57,28 @@ router.get('/', (req, res) => {
   const db    = getDb();
   const books = db.prepare(`
     SELECT b.id, b.title, b.author, b.series_name, b.series_number, b.file_hash, b.file_hash_md5, b.cover_path, b.file_size, b.added_at, b.genres, b.format,
-           b.read_status, b.rating,
-           COALESCE(b.last_opened_at, b.added_at) AS last_opened_at,
+           COALESCE(s.read_status, '') AS read_status, s.rating,
+           COALESCE(s.last_opened_at, b.added_at) AS last_opened_at,
            COALESCE(p.percentage, 0)    AS percentage,
            COALESCE(p.cfi_position, '') AS cfi_position,
            p.updated_at                AS progress_updated_at
       FROM books b
+      LEFT JOIN book_user_state s
+             ON s.user_id = ? AND s.book_id = b.id
       LEFT JOIN reading_progress p
-             ON p.user_id = b.user_id AND p.document_hash = b.file_hash
-     WHERE b.user_id = ? AND b.peek_expires_at IS NULL
+             ON p.user_id = ? AND p.document_hash = b.file_hash
+     WHERE b.user_id IN (?, ?) AND b.peek_expires_at IS NULL
      ORDER BY b.added_at DESC
-  `).all(req.user.id);
+  `).all(req.user.id, req.user.id, ...bookScope(req.user.id));
   res.json(books);
 });
 
 // ── POST /api/books/:id/opened — record that the user opened this book ─────────
 router.post('/:id/opened', (req, res) => {
   const db   = getDb();
-  const book = db.prepare('SELECT id, peek_expires_at FROM books WHERE id = ? AND user_id = ?').get(req.params.id, req.user.id);
+  const book = db.prepare('SELECT id, peek_expires_at FROM books WHERE id = ? AND user_id IN (?, ?)').get(req.params.id, ...bookScope(req.user.id));
   if (!book) return res.status(404).json({ error: 'error.book_not_found' });
-  db.prepare(`UPDATE books SET last_opened_at = strftime('%s', 'now') WHERE id = ?`).run(book.id);
+  setUserState(db, req.user.id, book.id, { last_opened_at: 'now' });
   // Ephemeral peek rows are never mapped into BookOrbit (no bookorbit_sync_state row, no
   // file_hash_md5 — see createBookOrbitPeek in server/routes/bookorbit.js), so a sync attempt can
   // only ever resolve to "not in your BookOrbit library" — skip it instead of logging noise.
@@ -88,11 +91,11 @@ router.put('/:id/read-status', (req, res) => {
   const { status } = req.body || {};
   if (!VALID_READ_STATUS.includes(status)) return res.status(400).json({ error: 'error.invalid_status' });
   const db   = getDb();
-  const book = db.prepare('SELECT id, title, author, file_hash, read_status FROM books WHERE id = ? AND user_id = ?').get(req.params.id, req.user.id);
+  const book = db.prepare('SELECT id, title, author, file_hash FROM books WHERE id = ? AND user_id IN (?, ?)').get(req.params.id, ...bookScope(req.user.id));
   if (!book) return res.status(404).json({ error: 'error.book_not_found' });
+  book.read_status = getUserState(db, req.user.id, book.id).read_status;
   if (status === 'read') logCompletion(db, req.user.id, book, book.file_hash);
-  db.prepare(`UPDATE books SET read_status = ?, status_modified = strftime('%s','now') WHERE id = ?`)
-    .run(status, book.id);
+  setUserState(db, req.user.id, book.id, { read_status: status, status_modified: 'now' });
   bookorbit.triggerSync(req.user.id, book.id);
   res.json({ success: true });
 });
@@ -106,10 +109,9 @@ router.put('/:id/rating', (req, res) => {
     if (Number.isNaN(rating) || rating < 1 || rating > 5) return res.status(400).json({ error: 'error.invalid_rating' });
   }
   const db   = getDb();
-  const book = db.prepare('SELECT id FROM books WHERE id = ? AND user_id = ?').get(req.params.id, req.user.id);
+  const book = db.prepare('SELECT id FROM books WHERE id = ? AND user_id IN (?, ?)').get(req.params.id, ...bookScope(req.user.id));
   if (!book) return res.status(404).json({ error: 'error.book_not_found' });
-  db.prepare(`UPDATE books SET rating = ?, status_modified = strftime('%s','now') WHERE id = ?`)
-    .run(rating ?? null, book.id);
+  setUserState(db, req.user.id, book.id, { rating: rating ?? null, status_modified: 'now' });
   bookorbit.triggerSync(req.user.id, book.id);
   res.json({ success: true });
 });
@@ -118,11 +120,17 @@ router.put('/:id/rating', (req, res) => {
 router.get('/:id', (req, res) => {
   const db   = getDb();
   const book = db.prepare(
-    'SELECT * FROM books WHERE id = ? AND user_id = ?'
-  ).get(req.params.id, req.user.id);
-  if (!book) return res.status(404).json({ error: 'error.book_not_found' }); {
+    'SELECT * FROM books WHERE id = ? AND user_id IN (?, ?)'
+  ).get(req.params.id, ...bookScope(req.user.id));
+  if (!book) return res.status(404).json({ error: 'error.book_not_found' });
+  // Read status, rating and last opened belong to the reader, not to the shared book row.
+  const st = getUserState(db, req.user.id, book.id);
+  book.read_status = st.read_status || '';
+  book.rating = st.rating;
+  book.status_modified = st.status_modified;
+  book.last_opened_at = st.last_opened_at; {
     if (!book.file_hash_md5) {
-      const filePath = path.join(BOOKS_DIR, String(req.user.id), book.filename);
+      const filePath = path.join(BOOKS_DIR, String(book.user_id), book.filename);
       if (fs.existsSync(filePath)) {
         try {
           const md5 = computeFileMd5(filePath);
@@ -145,13 +153,13 @@ router.get('/:id', (req, res) => {
 router.get('/:id/file', (req, res) => {
   const db   = getDb();
   const book = db.prepare(
-    'SELECT * FROM books WHERE id = ? AND user_id = ?'
-  ).get(req.params.id, req.user.id);
+    'SELECT * FROM books WHERE id = ? AND user_id IN (?, ?)'
+  ).get(req.params.id, ...bookScope(req.user.id));
   if (!book) return res.status(404).json({ error: 'error.book_not_found' });
 
   const filePath = book.peek_expires_at
-    ? peekFilePath(req.user.id, book.filename)
-    : path.join(BOOKS_DIR, String(req.user.id), book.filename);
+    ? peekFilePath(book.user_id, book.filename)
+    : path.join(BOOKS_DIR, String(book.user_id), book.filename);
   if (!fs.existsSync(filePath)) {
     return res.status(404).json({ error: 'error.book_file_not_found' });
   }
@@ -244,8 +252,8 @@ router.post('/', upload.single('epub'), async (req, res) => {
 
     // Reject duplicates
     if (db.prepare(
-      'SELECT id FROM books WHERE user_id = ? AND file_hash = ?'
-    ).get(req.user.id, fileHash)) {
+      'SELECT id FROM books WHERE user_id IN (?, ?) AND file_hash = ?'
+    ).get(...bookScope(req.user.id), fileHash)) {
       fs.unlinkSync(tmpPath);
       return res.status(409).json({ error: 'error.book_already_in_library' });
     }
@@ -292,7 +300,7 @@ router.post('/', upload.single('epub'), async (req, res) => {
 // ── PATCH /api/books/:id — update mutable fields (kosync_hash) ────────────────
 router.patch('/:id', (req, res) => {
   const db   = getDb();
-  const book = db.prepare('SELECT id FROM books WHERE id = ? AND user_id = ?').get(req.params.id, req.user.id);
+  const book = db.prepare('SELECT id FROM books WHERE id = ? AND user_id IN (?, ?)').get(req.params.id, ...bookScope(req.user.id));
   if (!book) return res.status(404).json({ error: 'error.book_not_found' });
 
   const { kosync_hash } = req.body;
@@ -325,7 +333,7 @@ const uploadCover = multer({
 });
 router.post('/:id/cover', uploadCover.single('cover'), (req, res) => {
   const db   = getDb();
-  const book = db.prepare('SELECT id, file_hash, cover_path FROM books WHERE id = ? AND user_id = ?').get(req.params.id, req.user.id);
+  const book = db.prepare('SELECT id, file_hash, cover_path FROM books WHERE id = ? AND user_id IN (?, ?)').get(req.params.id, ...bookScope(req.user.id));
   if (!book) return res.status(404).json({ error: 'error.book_not_found' });
   if (!req.file) return res.status(400).json({ error: 'error.invalid_cover_image' });
   if (book.cover_path) return res.json({ success: true, cover_path: book.cover_path }); // already has one — no-op
@@ -515,7 +523,7 @@ router.post('/reextract-all', async (req, res) => {
 
   let updated = 0, failed = 0;
   for (const book of books) {
-    const filePath = path.join(BOOKS_DIR, String(req.user.id), book.filename);
+    const filePath = path.join(BOOKS_DIR, String(book.user_id), book.filename);
     if (!fs.existsSync(filePath)) { failed++; continue; }
     try {
       const f = await reextractBookMetadata(book, filePath);
@@ -535,7 +543,7 @@ router.post('/:id/reextract-cover', async (req, res) => {
   ).get(req.params.id, req.user.id);
   if (!book) return res.status(404).json({ error: 'error.book_not_found' });
 
-  const filePath = path.join(BOOKS_DIR, String(req.user.id), book.filename);
+  const filePath = path.join(BOOKS_DIR, String(book.user_id), book.filename);
   if (!fs.existsSync(filePath)) {
     return res.status(404).json({ error: 'error.epub_not_found' });
   }
@@ -552,7 +560,7 @@ router.post('/:id/reextract-cover', async (req, res) => {
 // simply hide the section.
 router.get('/:id/related', async (req, res) => {
   const db   = getDb();
-  const book = db.prepare('SELECT id FROM books WHERE id = ? AND user_id = ?').get(req.params.id, req.user.id);
+  const book = db.prepare('SELECT id FROM books WHERE id = ? AND user_id IN (?, ?)').get(req.params.id, ...bookScope(req.user.id));
   if (!book) return res.status(404).json({ error: 'error.book_not_found' });
   if (!bookorbit.isEnabled(req.user.id)) return res.json({ enabled: false, mapped: false, recommendations: [], seriesBooks: [], nextInSeries: null });
 
@@ -600,7 +608,7 @@ router.delete('/:id', (req, res) => {
   if (!book) return res.status(404).json({ error: 'error.book_not_found' });
 
   // Remove epub file
-  const filePath = path.join(BOOKS_DIR, String(req.user.id), book.filename);
+  const filePath = path.join(BOOKS_DIR, String(book.user_id), book.filename);
   try { fs.unlinkSync(filePath); } catch { /* already gone */ }
 
   // Remove the book row (CASCADE handles its sessions/bookmarks/annotations; reading_progress is

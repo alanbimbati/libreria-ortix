@@ -16,6 +16,7 @@
 // Requires Node.js 18+ for the built-in fetch() API.
 
 const express = require('express');
+const { bookScope } = require('../utils/library');
 const bcrypt  = require('bcrypt');
 const crypto  = require('crypto');
 const { getDb }             = require('../db');
@@ -192,8 +193,8 @@ function isInternalEnabled(userId) {
 function findBookIdForDocument(userId, document) {
   const db  = getDb();
   const row = db.prepare(
-    'SELECT id FROM books WHERE user_id = ? AND (kosync_hash = ? OR file_hash_md5 = ? OR file_hash = ?)'
-  ).get(userId, document, document, document);
+    'SELECT id FROM books WHERE user_id IN (?, ?) AND (kosync_hash = ? OR file_hash_md5 = ? OR file_hash = ?)'
+  ).get(...bookScope(userId), document, document, document);
   return row?.id ?? null;
 }
 

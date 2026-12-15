@@ -37,6 +37,7 @@ const { logCompletion } = require('./completions');
 
 const FINISHED_THRESHOLD = 0.95; // default reading_finish_pct for a user_settings row that predates this feature
 const START_THRESHOLD    = 0;    // default reading_start_pct — "any progress at all"
+const { bookScope, getUserState, setUserState } = require('./library');
 const RESUME_THRESHOLD   = 0.85; // fixed; see header comment
 
 function maybeMarkBookFinished(userId, documentHash) {
@@ -48,9 +49,11 @@ function maybeMarkBookFinished(userId, documentHash) {
   if (!progress) return;
 
   const book = db.prepare(
-    'SELECT id, title, author, file_hash, read_status FROM books WHERE user_id = ? AND (file_hash = ? OR file_hash_md5 = ? OR kosync_hash = ?) LIMIT 1'
-  ).get(userId, documentHash, documentHash, documentHash);
+    'SELECT id, title, author, file_hash FROM books WHERE user_id IN (?, ?) AND (file_hash = ? OR file_hash_md5 = ? OR kosync_hash = ?) LIMIT 1'
+  ).get(...bookScope(userId), documentHash, documentHash, documentHash);
   if (!book) return;
+  // Status is per reader (book_user_state), the book row may be shared.
+  book.read_status = getUserState(db, userId, book.id).read_status || '';
 
   const settings = db.prepare(
     'SELECT reading_start_pct, reading_finish_pct FROM user_settings WHERE user_id = ?'
@@ -67,7 +70,7 @@ function maybeMarkBookFinished(userId, documentHash) {
     // book_completions dedupes "distinct books finished" by hash — a book finished on both a
     // KOReader device and the web reader must not count twice.
     logCompletion(db, userId, book, book.file_hash || documentHash);
-    db.prepare(`UPDATE books SET read_status = 'read', status_modified = strftime('%s','now') WHERE id = ?`).run(book.id);
+    setUserState(db, userId, book.id, { read_status: 'read', status_modified: 'now' });
     bookorbit.triggerSync(userId, book.id);
     return;
   }
@@ -75,7 +78,7 @@ function maybeMarkBookFinished(userId, documentHash) {
   // 'abandoned' stays sticky in both directions — always a deliberate manual choice, unlike
   // 'read'/'reading' which this same function can set on its own.
   if (book.read_status === 'read' && progress.percentage < RESUME_THRESHOLD) {
-    db.prepare(`UPDATE books SET read_status = 'reading', status_modified = strftime('%s','now') WHERE id = ?`).run(book.id);
+    setUserState(db, userId, book.id, { read_status: 'reading', status_modified: 'now' });
     bookorbit.triggerSync(userId, book.id);
     return;
   }
@@ -85,7 +88,7 @@ function maybeMarkBookFinished(userId, documentHash) {
   // still counts as "not started" here: picking it up and actually reading is exactly the signal
   // this is meant to catch.
   if (progress.percentage >= startThreshold && (book.read_status === '' || book.read_status === 'want_to_read')) {
-    db.prepare(`UPDATE books SET read_status = 'reading', status_modified = strftime('%s','now') WHERE id = ?`).run(book.id);
+    setUserState(db, userId, book.id, { read_status: 'reading', status_modified: 'now' });
     bookorbit.triggerSync(userId, book.id);
   }
 }

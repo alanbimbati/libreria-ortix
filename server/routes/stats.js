@@ -1,6 +1,7 @@
 const express = require('express');
 const { getDb } = require('../db');
 const { authenticateToken } = require('../middleware/auth');
+const { bookScope } = require('../utils/library');
 const bookorbit = require('../services/bookorbitSync');
 
 const router = express.Router();
@@ -11,7 +12,7 @@ router.post('/session', (req, res) => {
   const { book_id, start_ts } = req.body || {};
   if (!book_id) return res.status(400).json({ error: 'book_id required' });
   const db = getDb();
-  const book = db.prepare('SELECT id FROM books WHERE id = ? AND user_id = ?').get(book_id, req.user.id);
+  const book = db.prepare('SELECT id FROM books WHERE id = ? AND user_id IN (?, ?)').get(book_id, ...bookScope(req.user.id));
   if (!book) return res.status(404).json({ error: 'Book not found' });
   const result = db.prepare(
     'INSERT INTO reading_sessions (user_id, book_id, start_ts) VALUES (?, ?, ?)'
@@ -46,7 +47,7 @@ router.post('/session/complete', (req, res) => {
     return res.status(400).json({ error: 'book_id, start_ts and end_ts are required' });
   }
   const db = getDb();
-  const book = db.prepare('SELECT id FROM books WHERE id = ? AND user_id = ?').get(book_id, req.user.id);
+  const book = db.prepare('SELECT id FROM books WHERE id = ? AND user_id IN (?, ?)').get(book_id, ...bookScope(req.user.id));
   if (!book) return res.status(404).json({ error: 'Book not found' });
   const info = db.prepare(`
     INSERT INTO reading_sessions (user_id, book_id, client_id, start_ts, end_ts, pages_nav, start_pct, end_pct)
@@ -62,7 +63,7 @@ router.post('/chapter', (req, res) => {
   const { book_id, chapter_href, chapter_title } = req.body || {};
   if (!book_id || !chapter_href) return res.status(400).json({ error: 'book_id and chapter_href required' });
   const db = getDb();
-  const book = db.prepare('SELECT id FROM books WHERE id = ? AND user_id = ?').get(book_id, req.user.id);
+  const book = db.prepare('SELECT id FROM books WHERE id = ? AND user_id IN (?, ?)').get(book_id, ...bookScope(req.user.id));
   if (!book) return res.status(404).json({ error: 'Book not found' });
   db.prepare(
     'INSERT INTO chapter_visits (user_id, book_id, chapter_href, chapter_title) VALUES (?, ?, ?, ?)'
@@ -178,7 +179,7 @@ router.get('/completions', (req, res) => {
       LIMIT 500`
   ).all(uid);
 
-  const liveBook = db.prepare('SELECT id, title, author, cover_path FROM books WHERE user_id = ? AND file_hash = ? LIMIT 1');
+  const liveBook = db.prepare('SELECT id, title, author, cover_path FROM books WHERE user_id IN (?, ?) AND file_hash = ? LIMIT 1');
   const liveSecs = db.prepare(
     `SELECT COALESCE(SUM(rs.end_ts - rs.start_ts), 0) AS s FROM reading_sessions rs
        JOIN books b ON b.id = rs.book_id
@@ -190,7 +191,7 @@ router.get('/completions', (req, res) => {
   const boStats = db.prepare('SELECT total_seconds, total_sessions, by_source, finished_on FROM bookorbit_book_stats WHERE user_id = ? AND document_hash = ? AND fetched_at IS NOT NULL');
 
   res.json(rows.map(r => {
-    const book = liveBook.get(uid, r.hash);
+    const book = liveBook.get(...bookScope(uid), r.hash);
     const bo   = boStats.get(uid, r.hash);
     return {
       title:        book?.title  || r.title,

@@ -23,6 +23,7 @@ const crypto = require('crypto');
 const { getDb } = require('../db');
 const { runWithUser } = require('../utils/logger');
 const { logCompletion } = require('../utils/completions');
+const { getUserState, setUserState } = require('../utils/library');
 
 const TIMEOUT_MS = 15000;
 // Idle timeout for fetchAssetStream's book-file download only — a large comic/PDF can
@@ -545,8 +546,10 @@ const isPermanentRejection = (r) => r.status >= 400 && r.status < 500 && ![401, 
 
 async function syncBookState(userId, ctx, m, state) {
   const db = getDb();
-  const b = db.prepare('SELECT id, title, author, file_hash, read_status, rating, status_modified FROM books WHERE id = ?').get(m.bookId);
+  const b = db.prepare('SELECT id, title, author, file_hash FROM books WHERE id = ?').get(m.bookId);
   if (!b) return;
+  // Status and rating are per reader (book_user_state) — see server/utils/library.js.
+  Object.assign(b, getUserState(db, userId, m.bookId));
   const wm = state.state_watermark || 0;
 
   if ((b.status_modified || 0) > wm) {
@@ -603,8 +606,7 @@ async function syncBookState(userId, ctx, m, state) {
       const adopted = VALID_STATUS.includes(rs) ? rs : '';
       if (adopted || rt != null) {
         if (adopted === 'read') logCompletion(db, userId, b, b.file_hash);
-        db.prepare('UPDATE books SET read_status = ?, rating = ?, status_modified = strftime(\'%s\',\'now\') WHERE id = ?')
-          .run(adopted, rt != null ? rt : null, m.bookId);
+        setUserState(db, userId, m.bookId, { read_status: adopted, rating: rt != null ? rt : null, status_modified: 'now' });
         // BookOrbit already holds this status — remember that, so clearing it locally later resets it.
         db.prepare('UPDATE bookorbit_sync_state SET pushed_status = ? WHERE user_id = ? AND book_id = ?').run(adopted, userId, m.bookId);
       }

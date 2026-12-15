@@ -1,3 +1,4 @@
+const { bookScope, setUserState } = require('../utils/library');
 const express = require('express');
 const { getDb }             = require('../db');
 const { authenticateToken } = require('../middleware/auth');
@@ -59,10 +60,9 @@ router.put('/:hash', (req, res) => {
     `).run(req.user.id, req.params.hash, String(cfi_position || ''), pct, String(device || 'web').slice(0, 64));
   }
 
-  db.prepare(`
-    UPDATE books SET last_opened_at = strftime('%s', 'now')
-     WHERE user_id = ? AND file_hash = ?
-  `).run(req.user.id, req.params.hash);
+  const opened = db.prepare('SELECT id FROM books WHERE user_id IN (?, ?) AND file_hash = ?')
+    .all(...bookScope(req.user.id), req.params.hash);
+  for (const b of opened) setUserState(db, req.user.id, b.id, { last_opened_at: 'now' });
 
   maybeMarkBookFinished(req.user.id, req.params.hash);
 

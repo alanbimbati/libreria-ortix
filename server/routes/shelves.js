@@ -1,6 +1,9 @@
 const express = require('express');
 const { getDb } = require('../db');
 const { authenticateToken } = require('../middleware/auth');
+// Reads see the shared library's shelves; changes stay limited to the user's own shelves
+// (with SHARED_LIBRARY on, only the library owner edits the shared ones).
+const { bookScope } = require('../utils/library');
 
 const router = express.Router();
 router.use(authenticateToken);
@@ -14,10 +17,10 @@ router.get('/', (req, res) => {
            COUNT(bs.book_id) AS book_count
       FROM shelves s
       LEFT JOIN book_shelves bs ON bs.shelf_id = s.id
-     WHERE s.user_id = ?
+     WHERE s.user_id IN (?, ?)
      GROUP BY s.id
      ORDER BY s.sort_order ASC, s.created_at ASC
-  `).all(req.user.id);
+  `).all(...bookScope(req.user.id));
   res.json(shelves);
 });
 
@@ -122,16 +125,16 @@ router.delete('/:id/bookorbit-link', (req, res) => {
 router.get('/for-book/:bookId', (req, res) => {
   const db   = getDb();
   const book = db.prepare(
-    'SELECT id FROM books WHERE id = ? AND user_id = ?'
-  ).get(req.params.bookId, req.user.id);
+    'SELECT id FROM books WHERE id = ? AND user_id IN (?, ?)'
+  ).get(req.params.bookId, ...bookScope(req.user.id));
   if (!book) return res.status(404).json({ error: 'error.book_not_found' });
 
   const rows = db.prepare(`
     SELECT bs.shelf_id
       FROM book_shelves bs
       JOIN shelves s ON s.id = bs.shelf_id
-     WHERE bs.book_id = ? AND s.user_id = ?
-  `).all(req.params.bookId, req.user.id);
+     WHERE bs.book_id = ? AND s.user_id IN (?, ?)
+  `).all(req.params.bookId, ...bookScope(req.user.id));
   res.json(rows.map(r => r.shelf_id));
 });
 
@@ -139,8 +142,8 @@ router.get('/for-book/:bookId', (req, res) => {
 router.get('/:id/books', (req, res) => {
   const db    = getDb();
   const shelf = db.prepare(
-    'SELECT id FROM shelves WHERE id = ? AND user_id = ?'
-  ).get(req.params.id, req.user.id);
+    'SELECT id FROM shelves WHERE id = ? AND user_id IN (?, ?)'
+  ).get(req.params.id, ...bookScope(req.user.id));
   if (!shelf) return res.status(404).json({ error: 'error.shelf_not_found' });
 
   const rows = db.prepare(`
@@ -163,8 +166,8 @@ router.post('/:id/books', (req, res) => {
   if (!shelf) return res.status(404).json({ error: 'error.shelf_not_found' });
 
   const book = db.prepare(
-    'SELECT id FROM books WHERE id = ? AND user_id = ?'
-  ).get(bookId, req.user.id);
+    'SELECT id FROM books WHERE id = ? AND user_id IN (?, ?)'
+  ).get(bookId, ...bookScope(req.user.id));
   if (!book) return res.status(404).json({ error: 'error.book_not_found' });
 
   db.prepare(

@@ -1,6 +1,7 @@
 const express = require('express');
 const { getDb }             = require('../db');
 const { authenticateToken } = require('../middleware/auth');
+const { bookScope } = require('../utils/library');
 const bookorbit             = require('../services/bookorbitSync');
 
 const router = express.Router();
@@ -11,8 +12,8 @@ const VALID_COLORS = ['yellow', 'green', 'blue', 'pink'];
 // GET /api/annotations/:bookId — list all annotations for a book, ordered by pct
 router.get('/:bookId', (req, res) => {
   const db   = getDb();
-  const book = db.prepare('SELECT id FROM books WHERE id = ? AND user_id = ?')
-                 .get(req.params.bookId, req.user.id);
+  const book = db.prepare('SELECT id FROM books WHERE id = ? AND user_id IN (?, ?)')
+                 .get(req.params.bookId, ...bookScope(req.user.id));
   if (!book) return res.status(404).json({ error: 'Book not found' });
 
   const rows = db.prepare(
@@ -27,8 +28,8 @@ router.post('/:bookId', (req, res) => {
   if (!cfi) return res.status(400).json({ error: 'cfi is required' });
 
   const db   = getDb();
-  const book = db.prepare('SELECT id FROM books WHERE id = ? AND user_id = ?')
-                 .get(req.params.bookId, req.user.id);
+  const book = db.prepare('SELECT id FROM books WHERE id = ? AND user_id IN (?, ?)')
+                 .get(req.params.bookId, ...bookScope(req.user.id));
   if (!book) return res.status(404).json({ error: 'Book not found' });
 
   const safeColor = VALID_COLORS.includes(color) ? color : 'yellow';

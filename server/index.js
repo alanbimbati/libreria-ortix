@@ -60,6 +60,8 @@ if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 64) {
 }
 
 initDb();
+// Per-user read status / rating / last opened (see server/utils/library.js).
+require('./utils/library').migrateUserState(require('./db').getDb());
 
 // ── Middleware ────────────────────────────────────────────────────────────────
 // Trust the first proxy hop (nginx/traefik/etc.) so express-rate-limit can
