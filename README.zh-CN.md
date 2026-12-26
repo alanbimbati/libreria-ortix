@@ -392,6 +392,7 @@ server {
         proxy_pass         http://127.0.0.1:3000;
         proxy_set_header   Host $host;
         proxy_set_header   X-Real-IP $remote_addr;
+        proxy_set_header   X-Forwarded-For $remote_addr;
         client_max_body_size 300M;
     }
 }

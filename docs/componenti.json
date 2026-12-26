@@ -1,0 +1,5 @@
+[
+  {"nome": "Codexa (progetto di partenza)", "versione": "2.6.9", "github": "thehijacker/codexa", "licenza": "AGPL-3.0"},
+  {"nome": "JSZip (public/js/vendor/jszip.min.js)", "versione": "3.10.1", "github": "Stuk/jszip", "licenza": "MIT o GPL-3.0"},
+  {"nome": "PDF.js (public/js/vendor/pdf.min.mjs e pdf.worker.min.mjs)", "versione": "4.10.38", "github": "mozilla/pdf.js", "licenza": "Apache-2.0"}
+]

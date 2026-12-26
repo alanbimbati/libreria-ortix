@@ -423,10 +423,15 @@ server {
         proxy_pass         http://127.0.0.1:3000;
         proxy_set_header   Host $host;
         proxy_set_header   X-Real-IP $remote_addr;
+        proxy_set_header   X-Forwarded-For $remote_addr;
         client_max_body_size 300M;
     }
 }
 ```
+
+`X-Forwarded-For` must be **set** by the proxy, as above (Caddy does it by itself): Codexa trusts one proxy
+and uses that address to limit login attempts. For the same reason don't leave port 3000 reachable
+directly — publish it as `127.0.0.1:3000:3000` — or anyone can fake the address and skip the limit.
 
 ---
 
