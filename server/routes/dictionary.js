@@ -7,6 +7,7 @@ const AdmZip    = require('adm-zip');
 const { DATA_DIR } = require('../db');
 const { authenticateToken } = require('../middleware/auth');
 const StarDict  = require('../utils/stardict');
+const { MAX_DICTIONARY_BYTES } = require('../utils/untrusted');
 
 const TMP_DIR = path.join(DATA_DIR, 'tmp');
 
@@ -153,6 +154,15 @@ router.post('/', authenticateToken, uploadDict.array('dict', 10), (req, res) => 
         continue;
       }
       const baseName = path.basename(file.originalname, '.zip').replace(/[^\w.\-]/g, '_');
+      // "...zip" gives "..", i.e. the data folder itself (database, covers): refuse dots-only names.
+      if (/^\.*$/.test(baseName)) {
+        results.push({ file: file.originalname, error: 'invalid file name' });
+        continue;
+      }
+      if (entries.reduce((sum, e) => sum + e.header.size, 0) > MAX_DICTIONARY_BYTES) {
+        results.push({ file: file.originalname, error: 'dictionary too large once unpacked' });
+        continue;
+      }
       const destDir  = path.join(DICT_DIR, baseName);
       fs.mkdirSync(destDir, { recursive: true });
       zip.extractAllTo(destDir, true);

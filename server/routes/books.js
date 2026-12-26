@@ -12,6 +12,7 @@ const bookorbit = require('../services/bookorbitSync');
 const { removeCoverIfUnused } = require('../utils/covers');
 const { logCompletion } = require('../utils/completions');
 const { bookScope, getUserState, setUserState } = require('../utils/library');
+const { UNTRUSTED_CSP } = require('../utils/untrusted');
 
 // Aligned with BookOrbit's ReadStatus vocabulary so values sync 1:1.
 const VALID_READ_STATUS = ['', 'want_to_read', 'reading', 'rereading', 'on_hold', 'read', 'skimmed', 'abandoned'];
@@ -579,6 +580,7 @@ router.get('/bookorbit-cover/:boBookId', async (req, res) => {
     const asset = await bookorbit.getCover(req.user.id, req.params.boBookId);
     if (!asset.ok) return res.status(404).end();
     res.set('Content-Type', asset.contentType);
+    res.set('Content-Security-Policy', UNTRUSTED_CSP);
     res.set('Cache-Control', 'private, max-age=3600');
     res.send(asset.buffer);
   } catch {

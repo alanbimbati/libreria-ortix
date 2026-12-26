@@ -8,6 +8,7 @@ const { XMLParser } = require('fast-xml-parser');
 const path        = require('path');
 const fs          = require('fs');
 const crypto      = require('crypto');
+const { safeCoverExt, readZipEntry, MAX_METADATA_BYTES, MAX_COVER_BYTES } = require('./untrusted');
 
 const xmlParser = new XMLParser({
   ignoreAttributes:     false,
@@ -90,7 +91,7 @@ function extractEpubMetadata(epubPath, coversDir, fileHash) {
     const containerEntry = zip.getEntry('META-INF/container.xml');
     if (!containerEntry) return result;
 
-    const container = xmlParser.parse(containerEntry.getData().toString('utf8'));
+    const container = xmlParser.parse(readZipEntry(containerEntry, MAX_METADATA_BYTES).toString('utf8'));
     const rootfiles  = container?.container?.rootfiles?.rootfile;
     const rootfile   = Array.isArray(rootfiles) ? rootfiles[0] : rootfiles;
     const opfPath    = rootfile?.['@_full-path'];
@@ -100,7 +101,7 @@ function extractEpubMetadata(epubPath, coversDir, fileHash) {
     const opfEntry = zip.getEntry(opfPath);
     if (!opfEntry) return result;
 
-    const opf = xmlParser.parse(opfEntry.getData().toString('utf8'));
+    const opf = xmlParser.parse(readZipEntry(opfEntry, MAX_METADATA_BYTES).toString('utf8'));
     // Some EPUB2 files (real-world example: an older publish, later metadata-edited by
     // Calibre, which preserves the prefixed form) put a namespace prefix directly on the
     // package/metadata/manifest/item elements themselves (<opf:package>, <opf:metadata>, ...)
@@ -276,9 +277,9 @@ function extractEpubMetadata(epubPath, coversDir, fileHash) {
                       || zip.getEntry(zipCoverPath.replace(/\//g, '\\'));
 
       if (coverEntry) {
-        const ext          = path.extname(coverHref).toLowerCase() || '.jpg';
+        const ext          = safeCoverExt(coverHref);
         const coverFilename = `${fileHash}${ext}`;
-        fs.writeFileSync(path.join(coversDir, coverFilename), coverEntry.getData());
+        fs.writeFileSync(path.join(coversDir, coverFilename), readZipEntry(coverEntry, MAX_COVER_BYTES));
         result.cover_path = coverFilename;
       }
     }
@@ -306,7 +307,7 @@ function extractCbzMetadata(cbzPath, coversDir, fileHash) {
     const ci = zip.getEntry('ComicInfo.xml');
     if (ci) {
       try {
-        const parsed = xmlParser.parse(ci.getData().toString('utf8'));
+        const parsed = xmlParser.parse(readZipEntry(ci, MAX_METADATA_BYTES).toString('utf8'));
         const info   = parsed?.ComicInfo || parsed?.comicinfo || {};
         const txt    = (v) => (v !== undefined && v !== null) ? decodeEntities(String(v).trim()) : '';
         if (txt(info.Title))   result.title       = txt(info.Title);
@@ -328,10 +329,10 @@ function extractCbzMetadata(cbzPath, coversDir, fileHash) {
     if (imageEntries.length > 0) {
       result.pages = String(imageEntries.length);
       const first = imageEntries[0];
-      const ext = path.extname(first.entryName).toLowerCase() || '.jpg';
+      const ext = safeCoverExt(first.entryName);
       const coverFilename = `${fileHash}${ext}`;
       try {
-        fs.writeFileSync(path.join(coversDir, coverFilename), first.getData());
+        fs.writeFileSync(path.join(coversDir, coverFilename), readZipEntry(first, MAX_COVER_BYTES));
         result.cover_path = coverFilename;
       } catch { /* cover extraction failed */ }
     }

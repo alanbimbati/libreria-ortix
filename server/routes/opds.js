@@ -3,22 +3,18 @@
 // Supports OPDS 1.x (Atom/XML) and OPDS 2.x (JSON).
 
 const express    = require('express');
-const jwt        = require('jsonwebtoken');
 const crypto     = require('crypto');
 const { XMLParser } = require('fast-xml-parser');
 const { getDb }             = require('../db');
 const { authenticateToken } = require('../middleware/auth');
+const { UNTRUSTED_CSP } = require('../utils/untrusted');
 
 const router = express.Router();
 
 // ── Cover proxy — JWT via ?token= so <img src> tags work ─────────────────────
-// This route is registered BEFORE authenticateToken middleware.
-router.get('/cover', (req, res) => {
-  const token = req.query.token || '';
-  if (!token) return res.status(401).end();
-  let user;
-  try { user = jwt.verify(token, process.env.JWT_SECRET); }
-  catch { return res.status(401).end(); }
+// authenticateToken also accepts ?token= and refuses the token of an account since deleted.
+router.get('/cover', authenticateToken, (req, res) => {
+  const user = req.user;
 
   const coverUrl = String(req.query.url || '');
   if (!coverUrl.startsWith('http')) return res.status(400).end();
@@ -40,6 +36,7 @@ router.get('/cover', (req, res) => {
       }
       const buf = await r.arrayBuffer();
       res.set('Content-Type', ct || 'image/jpeg');
+      res.set('Content-Security-Policy', UNTRUSTED_CSP);
       res.set('Cache-Control', 'public, max-age=3600');
       res.send(Buffer.from(buf));
     })
@@ -47,14 +44,9 @@ router.get('/cover', (req, res) => {
 });
 
 // ── GET /api/opds/sync-sse — stream sync progress via SSE ─────────────────────
-// Auth via ?token=JWT — must stay BEFORE router.use(authenticateToken)
-router.get('/sync-sse', async (req, res) => {
-  // Authenticate via token query param
-  const token = req.query.token || '';
-  if (!token) return res.status(401).end();
-  let user;
-  try { user = jwt.verify(token, process.env.JWT_SECRET); }
-  catch { return res.status(401).end(); }
+// Auth via ?token=JWT, which authenticateToken accepts too (EventSource cannot send headers)
+router.get('/sync-sse', authenticateToken, async (req, res) => {
+  const user = req.user;
 
   res.set({
     'Content-Type':  'text/event-stream',

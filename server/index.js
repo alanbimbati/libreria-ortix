@@ -23,6 +23,7 @@ const statsRoutes        = require('./routes/stats');
 const bookorbitRoutes    = require('./routes/bookorbit');
 const bookorbitSync      = require('./services/bookorbitSync');
 const { installConsolePrefix } = require('./utils/logger');
+const { UNTRUSTED_CSP } = require('./utils/untrusted');
 
 // Prefix every log line with a local timestamp + the current user (when known).
 installConsolePrefix();
@@ -115,6 +116,8 @@ app.use((req, res, next) => {
   if (path.extname(req.path)) return next();
 
   const publicDir = SERVE_DIR;
+  // req.path is not normalised: "/js/flow/../../.." would reach files outside the public folder.
+  if (req.path.split('/').includes('..')) return next();
 
   if (req.path.startsWith('/js/flow/')) {
     const filePath = path.join(publicDir, `${req.path}.js`);
@@ -222,7 +225,9 @@ app.use((req, res, next) => {
 // ── Static files ──────────────────────────────────────────────────────────────
 app.use(express.static(SERVE_DIR));
 // Expose extracted covers and user-uploaded fonts to the browser
-app.use('/covers',     express.static(path.join(DATA_DIR, 'covers')));
+app.use('/covers',     express.static(path.join(DATA_DIR, 'covers'), {
+  setHeaders: (res) => res.setHeader('Content-Security-Policy', UNTRUSTED_CSP),
+}));
 app.use('/user-fonts', express.static(path.join(DATA_DIR, 'fonts')));
 
 // ── API routes ────────────────────────────────────────────────────────────────
