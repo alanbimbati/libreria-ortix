@@ -20,6 +20,11 @@
   database e arrivano ai dispositivi dello stesso account.
 
 ## Limiti
+- Sul telefono la lettura senza rete richiede che il server sia in **HTTPS** (come per i libri scaricati): con
+  `http://` il service worker non parte e la pagina non si riapre.
+- Il tasto Indietro di Android non torna dall'articolo all'elenco (l'app Libreria lo usa per scegliere il
+  server): si usa il pulsante «Indietro» della pagina.
+- Il server usa `dist/` se c'è: dopo una modifica a `public/` rifare `npm run build`.
 - Scarica solo quando si apre il Feeder o si preme «Aggiorna»: non c'è un giro in sottofondo.
 - Senza rete si leggono gli articoli presi all'ultima apertura; il testo è quello del feed, non la pagina intera.
 - Niente immagini, podcast, ricerca, notifiche o esportazione OPML. Niente utente e password nell'indirizzo.

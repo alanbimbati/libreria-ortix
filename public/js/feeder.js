@@ -3,6 +3,7 @@
  */
 import { apiFetch, getToken } from './api.js';
 import { initI18n, t } from './i18n.js';
+import { syncStatusBarAppearance } from './ui.js';
 import { queueChange, applyPending, syncFeeder } from './feeder-state.js';
 
 const $ = (id) => document.getElementById(id);
@@ -267,6 +268,7 @@ async function runImport() {
 // ── Wiring ───────────────────────────────────────────────────────────────────
 async function start() {
   await initI18n();
+  syncStatusBarAppearance(getComputedStyle(document.documentElement).getPropertyValue('--color-bg'));
   const query = new URLSearchParams(window.location.search);
   if (query.get('folder')) {
     try {
