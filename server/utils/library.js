@@ -1,4 +1,4 @@
-// Shared library (Libreria Ortix): with SHARED_LIBRARY=1 every account sees the same catalog,
+// Shared library (Ortix Libreria): with SHARED_LIBRARY=1 every account sees the same catalog,
 // the one owned by the first user (the admin). A book stays a single row and a single file;
 // what is personal lives elsewhere and is keyed by the user who is reading:
 //   - reading_progress, bookmarks, annotations, reading_sessions, chapter_visits, stats

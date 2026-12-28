@@ -332,7 +332,7 @@ function _attachLogoUpdateHandler(sidebar) {
 function buildSidebarHtml() {
   return `
     <div class="sidebar-header">
-      <a href="/" class="logo"><img src="/images/codexa.svg" class="nav-icon nav-icon-codexa" alt="Libreria Ortix"> Libreria Ortix<img src="/images/offline.svg" class="nav-icon nav-icon-offline offline-icon" alt="" aria-hidden="true"></a>
+      <a href="/" class="logo"><img src="/images/codexa.svg" class="nav-icon nav-icon-codexa" alt="Ortix Libreria"> Ortix Libreria<img src="/images/offline.svg" class="nav-icon nav-icon-offline offline-icon" alt="" aria-hidden="true"></a>
       <button id="sidebar-collapse-btn" class="sidebar-collapse-btn" title="${t('sidebar.collapse')}" aria-label="${t('sidebar.collapse')}">‹</button>
     </div>
     <nav class="sidebar-nav">

@@ -1,6 +1,6 @@
 {
-  "name": "Libreria Ortix",
-  "short_name": "Libreria",
+  "name": "Ortix Libreria",
+  "short_name": "Ortix Libreria",
   "description": "Spletni bralnik e-knjig z OPDS in KOReader sinhronizacijo",
   "start_url": "/",
   "display": "fullscreen",

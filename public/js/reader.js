@@ -8734,7 +8734,7 @@ async function init() {
       }
     }
     bookTitleEl.textContent = currentBook.title;
-    document.title = `${currentBook.title} — Libreria Ortix`;
+    document.title = `${currentBook.title} — Ortix Libreria`;
     // Comics/PDFs default to Continuous mode with a real margin (not full-bleed) the FIRST
     // time a given book is opened — full-width paginated reads badly on a large screen and
     // isn't a great first impression. This is deliberately NOT a new global default: 'spread'

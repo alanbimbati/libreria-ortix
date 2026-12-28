@@ -1,4 +1,4 @@
-# Manutenzione di Libreria Ortix
+# Manutenzione di Ortix Libreria
 
 Server Express (`server/`), interfaccia web (`public/`) e app Android che la mostra (`Android/`).
 

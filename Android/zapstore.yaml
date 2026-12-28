@@ -3,10 +3,10 @@ release_source: https://github.com/alanbimbati/libreria-ortix
 match: 'dev\.ortix\.libreria-.*\.apk$'
 metadata_sources: []
 
-name: Libreria Ortix
+name: Ortix Libreria
 summary: Your own self-hosted library of ebooks, PDFs and comics, in the Ortix style
 description: |
-  Libreria Ortix is the Android app for your own reading server: EPUB, PDF and comics
+  Ortix Libreria is the Android app for your own reading server: EPUB, PDF and comics
   hosted at home (Docker, for example on a Raspberry Pi), with no cloud and no account
   with anyone else.
 
@@ -18,7 +18,7 @@ description: |
   The app adds what a browser cannot: page turns with the volume keys, screen kept on,
   portrait lock and an e-ink mode.
 
-  Libreria Ortix is a fork of [Codexa](https://codeberg.org/thj/codexa) by Andrej Kralj,
+  Ortix Libreria is a fork of [Codexa](https://codeberg.org/thj/codexa) by Andrej Kralj,
   under the AGPL-3.0 licence. More on https://ortix.vercel.app/
 license: AGPL-3.0-only
 website: https://ortix.vercel.app/

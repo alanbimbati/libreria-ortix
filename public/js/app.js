@@ -67,7 +67,7 @@ function fetchAndShowVersion() {
     // browser ever firing a matching 'online' event, which otherwise left this class
     // (and the hidden version number) stuck indefinitely.
     document.body.classList.remove('is-offline');
-    document.title = `Libreria Ortix v${version}`;
+    document.title = `Ortix Libreria v${version}`;
     document.querySelectorAll('a.logo').forEach(logo => {
       const ver = logo.querySelector('.app-version');
       if (ver) { ver.textContent = `v${version}`; }

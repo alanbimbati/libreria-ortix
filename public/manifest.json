@@ -1,6 +1,6 @@
 {
-  "name": "Libreria Ortix",
-  "short_name": "Libreria",
+  "name": "Ortix Libreria",
+  "short_name": "Ortix Libreria",
   "description": "Lettore di ebook web con OPDS e sincronizzazione KOReader",
   "start_url": "/",
   "display": "fullscreen",

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Libreria Ortix</string>
+    <string name="app_name">Ortix Libreria</string>
     <string name="server_select_subtitle">您的数字图书馆</string>
     <string name="server_select_label">服务器地址</string>
     <string name="dialog_hint">https://your-codexa-server.com</string>

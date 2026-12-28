@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Libreria Ortix</string>
+    <string name="app_name">Ortix Libreria</string>
     <string name="server_select_subtitle">Votre bibliothèque numérique</string>
     <string name="server_select_label">URL du serveur</string>
     <string name="dialog_hint">https://votre-serveur-codexa.com</string>
