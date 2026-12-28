@@ -21,6 +21,7 @@ const bookmarksRoutes    = require('./routes/bookmarks');
 const annotationsRoutes  = require('./routes/annotations');
 const statsRoutes        = require('./routes/stats');
 const bookorbitRoutes    = require('./routes/bookorbit');
+const feederRoutes       = require('./routes/feeder');
 const bookorbitSync      = require('./services/bookorbitSync');
 const { installConsolePrefix } = require('./utils/logger');
 const { UNTRUSTED_CSP } = require('./utils/untrusted');
@@ -245,6 +246,7 @@ app.use('/api/bookmarks',    bookmarksRoutes);
 app.use('/api/annotations',  annotationsRoutes);
 app.use('/api/stats',        statsRoutes);
 app.use('/api/bookorbit',    bookorbitRoutes);
+app.use('/api/feeder',       feederRoutes);
 
 // KOReader kosync protocol — must be AFTER /api routes to avoid shadowing
 // KOReader devices point their sync settings to this server's base URL.

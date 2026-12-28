@@ -272,6 +272,55 @@ function initDb() {
       updated_at INTEGER DEFAULT (strftime('%s', 'now')),
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
+
+    -- Feeder (RSS/Atom): all per user. Folders are JSON arrays of group names.
+    CREATE TABLE IF NOT EXISTS feeder_folders (
+      id       INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      folder   TEXT    NOT NULL,
+      position INTEGER NOT NULL DEFAULT 0,
+      UNIQUE(user_id, folder)
+    );
+
+    CREATE TABLE IF NOT EXISTS feeder_subs (
+      id       INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      feed_url TEXT    NOT NULL,
+      title    TEXT    NOT NULL DEFAULT '',
+      site_url TEXT    NOT NULL DEFAULT '',
+      folder   TEXT    NOT NULL DEFAULT '[]',
+      position INTEGER NOT NULL DEFAULT 0,
+      UNIQUE(user_id, feed_url, folder)
+    );
+
+    CREATE TABLE IF NOT EXISTS feeder_feeds (
+      user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      feed_url      TEXT    NOT NULL,
+      etag          TEXT    NOT NULL DEFAULT '',
+      last_modified TEXT    NOT NULL DEFAULT '',
+      fetched_at    INTEGER,
+      error         TEXT    NOT NULL DEFAULT '',
+      PRIMARY KEY (user_id, feed_url)
+    );
+
+    -- AUTOINCREMENT: an id is never reused, so a change queued offline cannot hit another article.
+    CREATE TABLE IF NOT EXISTS feeder_items (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      feed_url     TEXT    NOT NULL,
+      guid         TEXT    NOT NULL,
+      title        TEXT    NOT NULL DEFAULT '',
+      link         TEXT    NOT NULL DEFAULT '',
+      author       TEXT    NOT NULL DEFAULT '',
+      published_at INTEGER,
+      content      TEXT    NOT NULL DEFAULT '',
+      fetched_at   INTEGER NOT NULL,
+      is_read      INTEGER NOT NULL DEFAULT 0,
+      read_at      INTEGER NOT NULL DEFAULT 0,
+      is_saved     INTEGER NOT NULL DEFAULT 0,
+      saved_at     INTEGER NOT NULL DEFAULT 0,
+      UNIQUE(user_id, feed_url, guid)
+    );
   `);
 
   console.log(`[db] SQLite initialized at ${DB_PATH}`);

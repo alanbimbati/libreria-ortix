@@ -362,6 +362,10 @@ function buildSidebarHtml() {
         <div id="shelves-list"></div>
       </div>
       <div class="sidebar-divider"></div>
+      <a href="/feeder.html" class="sidebar-item" id="nav-feeder">
+        <span class="sidebar-item-icon"><img src="/images/feeder.svg" class="nav-icon nav-icon-feeder" alt=""></span>
+        <span class="sidebar-item-label">${t('sidebar.feeder')}</span>
+      </a>
       <a href="/?panel=bookorbit" class="sidebar-item" id="nav-bookorbit" style="${_bookorbitVisible ? '' : 'display:none'}">
         <span class="sidebar-item-icon"><img src="/images/bookorbit.svg" class="nav-icon nav-icon-bookorbit" alt=""></span>
         <span class="sidebar-item-label">${t('sidebar.bookorbit')}</span>

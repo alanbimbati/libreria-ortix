@@ -240,10 +240,30 @@ class MainActivity : AppCompatActivity() {
 
         val savedUrl = getSavedUrl()
         if (savedUrl != null) {
-            webView.loadUrl(savedUrl, getCustomHeaders())
+            webView.loadUrl(feederUrl(savedUrl, intent) ?: savedUrl, getCustomHeaders())
         } else {
             openServerSelect(cancellable = false)
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val url = getSavedUrl()?.let { feederUrl(it, intent) } ?: return
+        webView.loadUrl(url, getCustomHeaders())
+    }
+
+    /**
+     * Opens the Feeder when another app (Ortix Launcher) asks for it. The activity is exported,
+     * so the extras are untrusted: they only ever become query values on the configured server.
+     * "folder" is a JSON array of group names, "item" the id of an article.
+     */
+    private fun feederUrl(server: String, intent: Intent?): String? {
+        if (intent?.action != ACTION_FEEDER) return null
+        val url = Uri.parse(server).buildUpon().appendEncodedPath("feeder.html")
+        intent.getStringExtra("folder")?.take(1000)?.let { url.appendQueryParameter("folder", it) }
+        intent.getLongExtra("item", 0L).takeIf { it > 0 }?.let { url.appendQueryParameter("item", it.toString()) }
+        return url.build().toString()
     }
 
     override fun onResume() {
@@ -857,6 +877,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        const val ACTION_FEEDER = "dev.ortix.libreria.action.FEEDER"
         private const val PREFS_NAME = "codexa_prefs"
         private const val PREF_URL   = "server_url"
         private const val PREF_VERIFIED_URL = "verified_codexa_url"

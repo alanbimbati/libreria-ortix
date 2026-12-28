@@ -1,7 +1,7 @@
 // Codexa Service Worker
 // Caches app shell for offline use. EPUBs are cached on demand in BOOKS_CACHE.
 
-const CACHE_VERSION = 'br-v20261228001';
+const CACHE_VERSION = 'br-v20261228108';
 const BOOKS_CACHE   = 'codexa-books-v2';
 const APP_SHELL = [
   '/',
@@ -11,6 +11,7 @@ const APP_SHELL = [
   '/reader.html',
   '/settings.html',
   '/opds.html',
+  '/feeder.html',
   '/css/main.css',
   '/css/reader.css',
   '/js/app.js',
@@ -27,6 +28,8 @@ const APP_SHELL = [
   '/js/sidebar.js',
   '/js/i18n.js',
   '/js/opds.js',
+  '/js/feeder.js',
+  '/js/feeder-state.js',
   '/js/bookorbit.js',
   '/js/bookorbitSessions.js',
   '/js/bookorbitDash.js',
@@ -78,6 +81,8 @@ const APP_SHELL = [
   '/images/language_bw.svg',
   '/images/online_library.svg',
   '/images/online_library_bw.svg',
+  '/images/feeder.svg',
+  '/images/feeder_bw.svg',
   '/images/book_upload.svg',
   '/images/book_upload_bw.svg',
   '/images/edit.svg',

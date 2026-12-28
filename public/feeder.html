@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <script>document.documentElement.style.visibility='hidden'</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <script>
+    (function () {
+      try {
+        var mode = localStorage.getItem('br_library_theme') || 'system';
+        if (mode !== 'system') document.documentElement.setAttribute('data-lib-theme', mode);
+      } catch (_) {}
+    })();
+  </script>
+  <title>Feeder - Ortix Libreria</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png" />
+  <link rel="stylesheet" href="/css/main.css" />
+  <style>
+    body { background: var(--color-bg); color: var(--color-text); }
+    .feeder { max-width: 760px; margin: 0 auto; padding: calc(var(--sat, 0px) + 12px) 12px calc(var(--sab, 0px) + 24px); }
+    .feeder-bar { display: flex; flex-wrap: wrap; align-items: center; margin: 0 -4px 8px; }
+    .feeder-bar > * { margin: 4px; }
+    .feeder-bar h1 { flex: 1; font-size: 1.3rem; }
+    .feeder-bar select, .feeder-bar input { flex: 1; min-width: 9rem; }
+    #feeder-status { color: var(--color-text-muted); min-height: 1.4em; }
+    #feeder-list { list-style: none; }
+    .feeder-row { display: block; width: 100%; text-align: left; background: none; color: inherit;
+      border: 0; border-bottom: 1px solid var(--color-border); padding: 10px 2px; font: inherit; cursor: pointer; }
+    .feeder-row-title { display: block; font-weight: 600; overflow-wrap: anywhere; }
+    .feeder-row.read .feeder-row-title { font-weight: 400; color: var(--color-text-muted); }
+    .feeder-row-meta { display: block; font-size: .8rem; color: var(--color-text-muted); }
+    #article-body { white-space: pre-wrap; line-height: 1.6; overflow-wrap: anywhere; margin: 12px 0; }
+    #article-meta { color: var(--color-text-muted); font-size: .85rem; }
+    .import-list { list-style: none; padding-left: 1.2rem; }
+    .import-label { display: block; padding: 6px 0; overflow-wrap: anywhere; }
+    .import-group { font-weight: 600; }
+  </style>
+</head>
+<body>
+  <main class="feeder">
+    <div class="feeder-bar">
+      <a href="/" class="btn btn-secondary btn-sm" data-i18n="feeder.library">Libreria</a>
+      <h1>Feeder</h1>
+      <button type="button" id="feeder-refresh" class="btn btn-secondary btn-sm" data-i18n="feeder.refresh">Aggiorna</button>
+      <button type="button" id="feeder-import-open" class="btn btn-secondary btn-sm" data-i18n="feeder.import">Importa OPML</button>
+    </div>
+    <p id="feeder-status" role="status"></p>
+
+    <section id="feeder-import" class="hidden">
+      <p data-i18n="feeder.import_help">Scegli un file OPML: prima di importare vedi gruppi e feed.</p>
+      <input type="file" id="import-file" accept=".opml,.xml,text/xml,application/xml,text/x-opml" />
+      <div id="import-tree"></div>
+      <div class="feeder-bar">
+        <button type="button" id="import-confirm" class="btn btn-primary" data-i18n="feeder.import_selected">Importa selezionati</button>
+        <button type="button" id="import-cancel" class="btn btn-secondary" data-i18n="common.cancel">Annulla</button>
+      </div>
+    </section>
+
+    <section id="feeder-browse">
+      <div class="feeder-bar">
+        <select id="feeder-source" aria-label="Feed"></select>
+        <button type="button" id="feeder-remove" class="btn btn-danger btn-sm hidden" data-i18n="feeder.remove">Rimuovi feed</button>
+      </div>
+      <div class="feeder-bar">
+        <button type="button" class="btn btn-secondary btn-sm" data-filter="unread" data-i18n="feeder.unread">Da leggere</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-filter="all" data-i18n="feeder.all">Tutti</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-filter="saved" data-i18n="feeder.saved">Salvati</button>
+        <button type="button" id="feeder-mark-all" class="btn btn-secondary btn-sm hidden" data-i18n="feeder.mark_all">Segna tutti letti</button>
+      </div>
+      <ul id="feeder-list"></ul>
+      <p id="feeder-empty" class="hidden"></p>
+      <button type="button" id="feeder-more" class="btn btn-secondary hidden" data-i18n="feeder.more">Mostra altri</button>
+      <form id="feeder-add" class="feeder-bar">
+        <input type="url" id="add-url" required placeholder="https://…" aria-label="URL" />
+        <input type="text" id="add-group" data-i18n-placeholder="feeder.group" aria-label="Gruppo" />
+        <button type="submit" class="btn btn-secondary btn-sm" data-i18n="feeder.add">Aggiungi feed</button>
+      </form>
+    </section>
+
+    <article id="feeder-article" class="hidden">
+      <div class="feeder-bar">
+        <button type="button" id="article-back" class="btn btn-secondary btn-sm" data-i18n="feeder.back">Indietro</button>
+        <button type="button" id="article-read" class="btn btn-secondary btn-sm"></button>
+        <button type="button" id="article-saved" class="btn btn-secondary btn-sm"></button>
+        <a id="article-link" class="btn btn-secondary btn-sm" target="_blank" rel="noopener noreferrer" data-i18n="feeder.original">Originale</a>
+      </div>
+      <h2 id="article-title"></h2>
+      <p id="article-meta"></p>
+      <div id="article-body"></div>
+    </article>
+  </main>
+  <script type="module" src="/js/feeder.js"></script>
+</body>
+</html>

@@ -1,0 +1,339 @@
+/**
+ * feeder.js — the Feeder page. Remote text is only ever set with textContent.
+ */
+import { apiFetch, getToken } from './api.js';
+import { initI18n, t } from './i18n.js';
+import { queueChange, applyPending, syncFeeder } from './feeder-state.js';
+
+const $ = (id) => document.getElementById(id);
+const PAGE = 100;
+
+if (!getToken()) window.location.href = '/login.html';
+
+// ── Offline copy, one per account ────────────────────────────────────────────
+let _db;
+function openDb() {
+  _db ??= new Promise((resolve, reject) => {
+    const req = indexedDB.open('codexa-feeder', 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('kv');
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  return _db;
+}
+function userKey() {
+  try {
+    const user = JSON.parse(localStorage.getItem('br_user') || '{}');
+    return user.id ?? user.username ?? '';
+  } catch { return ''; }
+}
+function idb(mode, run) {
+  return openDb().then(db => new Promise((resolve, reject) => {
+    const tx = db.transaction('kv', mode);
+    const req = run(tx.objectStore('kv'));
+    tx.oncomplete = () => resolve(req.result);
+    tx.onerror = () => reject(tx.error);
+  }));
+}
+const store = {
+  get: (name) => idb('readonly', s => s.get(`${userKey()}:${name}`)),
+  set: (name, value) => idb('readwrite', s => s.put(value, `${userKey()}:${name}`)),
+};
+
+// ── State ────────────────────────────────────────────────────────────────────
+let data = { folders: [], subs: [], items: [] };
+let filter = 'unread';
+let source = 'all';       // 'all' | 'folder:<json path>' | 'sub:<id>'
+let shown = PAGE;
+let openId = null;
+let chain = Promise.resolve();
+
+const serial = (job) => (chain = chain.then(job, job));
+
+function setStatus(text) { $('feeder-status').textContent = text || ''; }
+
+function sync() {
+  return serial(async () => {
+    try {
+      data = await syncFeeder({ store, api: apiFetch });
+      setStatus('');
+    } catch {
+      setStatus(t('feeder.offline'));
+    }
+    render();
+  });
+}
+
+async function change(id, field, value) {
+  await serial(async () => {
+    const pending = queueChange((await store.get('pending')) || {}, id, field, value);
+    await store.set('pending', pending);
+    data = applyPending(data, pending);
+    render();
+  });
+  sync();
+}
+
+async function refresh() {
+  $('feeder-refresh').disabled = true;
+  setStatus(t('feeder.refreshing'));
+  try {
+    let since;
+    let remaining = 1;
+    while (remaining > 0) {
+      const res = await apiFetch('/feeder/refresh', { method: 'POST', body: JSON.stringify({ since }) });
+      since = res.since;
+      remaining = res.done > 0 ? res.remaining : 0;
+    }
+  } catch { /* sync() below says whether the server is reachable */ }
+  await sync();
+  $('feeder-refresh').disabled = false;
+}
+
+// ── Rendering ────────────────────────────────────────────────────────────────
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+
+const within = (folder, path) => path.every((name, i) => folder[i] === name);
+
+function selectedUrls() {
+  if (source.startsWith('sub:')) {
+    return new Set(data.subs.filter(s => `sub:${s.id}` === source).map(s => s.url));
+  }
+  if (source.startsWith('folder:')) {
+    const path = JSON.parse(source.slice(7));
+    return new Set(data.subs.filter(s => within(s.folder, path)).map(s => s.url));
+  }
+  return null;
+}
+
+function renderSources() {
+  const select = $('feeder-source');
+  const options = [el('option', { value: 'all', textContent: t('feeder.all_feeds') })];
+  const pad = (depth) => '\u00a0\u00a0'.repeat(depth);
+  const feedOption = (s, depth) => el('option', {
+    value: `sub:${s.id}`, textContent: `${pad(depth)}${s.error ? '⚠ ' : ''}${s.title}`,
+  });
+  // Groups in file order, each followed by its own feeds and then its sub-groups.
+  const addFolder = (parent) => {
+    const depth = parent.length;
+    data.subs.filter(s => s.folder.length === depth && within(s.folder, parent))
+      .forEach(s => options.push(feedOption(s, depth)));
+    data.folders.filter(f => f.length === depth + 1 && within(f, parent)).forEach(f => {
+      options.push(el('option', { value: `folder:${JSON.stringify(f)}`, textContent: `${pad(depth)}▸ ${f[depth]}` }));
+      addFolder(f);
+    });
+  };
+  addFolder([]);
+  select.replaceChildren(...options);
+  if (!options.some(o => o.value === source)) source = 'all';
+  select.value = source;
+  $('feeder-remove').classList.toggle('hidden', !source.startsWith('sub:'));
+}
+
+function visibleItems() {
+  const urls = selectedUrls();
+  return data.items.filter(i =>
+    (!urls || urls.has(i.url)) &&
+    (filter === 'all' || (filter === 'saved' ? i.saved : !i.read || i.id === openId)));
+}
+
+function renderList() {
+  const items = visibleItems();
+  const names = new Map(data.subs.map(s => [s.url, s.title]));
+  $('feeder-list').replaceChildren(...items.slice(0, shown).map(item => {
+    const when = item.publishedAt ? new Date(item.publishedAt).toLocaleDateString() : '';
+    const row = el('button', { type: 'button', className: `feeder-row${item.read ? ' read' : ''}` },
+      el('span', { className: 'feeder-row-title', textContent: `${item.saved ? '★ ' : ''}${item.title || item.link}` }),
+      el('span', { className: 'feeder-row-meta', textContent: [names.get(item.url), when].filter(Boolean).join(' · ') }));
+    row.addEventListener('click', () => openArticle(item.id));
+    return el('li', {}, row);
+  }));
+  $('feeder-empty').classList.toggle('hidden', items.length > 0);
+  $('feeder-empty').textContent = t(data.subs.length ? 'feeder.no_articles' : 'feeder.no_feeds');
+  $('feeder-more').classList.toggle('hidden', items.length <= shown);
+  $('feeder-mark-all').classList.toggle('hidden', !items.some(i => !i.read));
+}
+
+function renderArticle() {
+  const item = data.items.find(i => i.id === openId);
+  $('feeder-article').classList.toggle('hidden', !item);
+  $('feeder-browse').classList.toggle('hidden', !!item);
+  if (!item) { openId = null; return; }
+  $('article-title').textContent = item.title || item.link;
+  $('article-meta').textContent = [
+    data.subs.find(s => s.url === item.url)?.title, item.author,
+    item.publishedAt ? new Date(item.publishedAt).toLocaleString() : '',
+  ].filter(Boolean).join(' · ');
+  $('article-body').textContent = item.content;
+  $('article-link').classList.toggle('hidden', !/^https?:\/\//i.test(item.link));
+  $('article-link').href = /^https?:\/\//i.test(item.link) ? item.link : '#';
+  $('article-read').textContent = t(item.read ? 'feeder.mark_unread' : 'feeder.mark_read');
+  $('article-saved').textContent = t(item.saved ? 'feeder.unsave' : 'feeder.save');
+}
+
+function render() {
+  renderSources();
+  document.querySelectorAll('[data-filter]').forEach(b =>
+    b.classList.toggle('btn-primary', b.dataset.filter === filter));
+  renderList();
+  renderArticle();
+}
+
+function openArticle(id) {
+  openId = id;
+  const item = data.items.find(i => i.id === id);
+  render();
+  window.scrollTo(0, 0);
+  if (item && !item.read) change(id, 'read', true);
+}
+
+// ── OPML import with preview ─────────────────────────────────────────────────
+let opmlText = '';
+
+function showImport(on) {
+  $('feeder-import').classList.toggle('hidden', !on);
+  openId = null;
+  renderArticle();
+  $('feeder-browse').classList.toggle('hidden', on);
+  if (!on) { opmlText = ''; $('import-tree').replaceChildren(); $('import-file').value = ''; }
+}
+
+async function previewFile(file) {
+  if (!file) return;
+  try {
+    opmlText = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsText(file);
+    });
+    const preview = await apiFetch('/feeder/opml/preview', { method: 'POST', body: JSON.stringify({ opml: opmlText }) });
+    renderTree(preview);
+  } catch (err) {
+    $('import-tree').replaceChildren(el('p', { textContent: err.message }));
+  }
+}
+
+function checkbox(kind, id, label, note) {
+  const input = el('input', { type: 'checkbox', checked: true });
+  input.dataset[kind] = id;
+  return el('label', { className: 'import-label' }, input, el('span', { textContent: ` ${label}` }),
+    el('small', { textContent: note ? ` ${note}` : '' }));
+}
+
+function renderTree({ folders, feeds, skipped }) {
+  const feedRow = (f) => el('li', {}, checkbox('feed', f.id, f.title, f.subscribed ? t('feeder.already') : ''));
+  const level = (parent) => {
+    const depth = parent.length;
+    const list = el('ul', { className: 'import-list' });
+    feeds.filter(f => f.folder.length === depth && within(f.folder, parent)).forEach(f => list.append(feedRow(f)));
+    folders.filter(f => f.path.length === depth + 1 && within(f.path, parent)).forEach(f => {
+      const box = checkbox('folder', f.id, f.path[depth]);
+      box.classList.add('import-group');
+      const item = el('li', {}, box, level(f.path));
+      // A group ticks or unticks everything inside it.
+      box.querySelector('input').addEventListener('change', (e) =>
+        item.querySelectorAll('input').forEach(i => { i.checked = e.target.checked; }));
+      list.append(item);
+    });
+    return list;
+  };
+  const summary = t('feeder.found', { feeds: feeds.length, groups: folders.length, skipped });
+  $('import-tree').replaceChildren(el('p', { textContent: summary }), level([]));
+}
+
+async function runImport() {
+  if (!opmlText) return;
+  const picked = (kind) => Array.from($('import-tree').querySelectorAll(`input[data-${kind}]:checked`))
+    .map(i => Number(i.dataset[kind]));
+  $('import-confirm').disabled = true;
+  try {
+    const res = await apiFetch('/feeder/opml/import', {
+      method: 'POST', body: JSON.stringify({ opml: opmlText, feeds: picked('feed'), folders: picked('folder') }),
+    });
+    showImport(false);
+    await refresh();
+    setStatus(t('feeder.imported', { added: res.added, selected: res.selected }));
+  } catch (err) {
+    setStatus(err.message);
+  }
+  $('import-confirm').disabled = false;
+}
+
+// ── Wiring ───────────────────────────────────────────────────────────────────
+async function start() {
+  await initI18n();
+  const query = new URLSearchParams(window.location.search);
+  if (query.get('folder')) {
+    try {
+      const path = JSON.parse(query.get('folder'));
+      if (Array.isArray(path)) source = `folder:${JSON.stringify(path)}`;
+    } catch { /* a bad link shows everything */ }
+  }
+
+  $('feeder-refresh').addEventListener('click', refresh);
+  $('feeder-source').addEventListener('change', (e) => { source = e.target.value; shown = PAGE; render(); });
+  document.querySelectorAll('[data-filter]').forEach(b => b.addEventListener('click', () => {
+    filter = b.dataset.filter; shown = PAGE; render();
+  }));
+  $('feeder-more').addEventListener('click', () => { shown += PAGE; renderList(); });
+  $('feeder-mark-all').addEventListener('click', async () => {
+    const ids = visibleItems().filter(i => !i.read).map(i => i.id);
+    await serial(async () => {
+      let pending = (await store.get('pending')) || {};
+      ids.forEach(id => { pending = queueChange(pending, id, 'read', true); });
+      await store.set('pending', pending);
+      data = applyPending(data, pending);
+      render();
+    });
+    sync();
+  });
+  $('feeder-remove').addEventListener('click', async () => {
+    const sub = data.subs.find(s => `sub:${s.id}` === source);
+    if (!sub || !window.confirm(t('feeder.confirm_remove', { title: sub.title }))) return;
+    try {
+      await apiFetch(`/feeder/subscriptions/${sub.id}`, { method: 'DELETE' });
+      source = 'all';
+      await sync();
+    } catch (err) { setStatus(err.message); }
+  });
+  $('article-back').addEventListener('click', () => { openId = null; render(); });
+  for (const field of ['read', 'saved']) {
+    $(`article-${field}`).addEventListener('click', () => {
+      const item = data.items.find(i => i.id === openId);
+      if (item) change(item.id, field, !item[field]);
+    });
+  }
+  $('feeder-add').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await apiFetch('/feeder/subscriptions', {
+        method: 'POST', body: JSON.stringify({ url: $('add-url').value, group: $('add-group').value }),
+      });
+      e.target.reset();
+      await refresh();
+    } catch (err) { setStatus(err.message); }
+  });
+  $('feeder-import-open').addEventListener('click', () => showImport(true));
+  $('import-cancel').addEventListener('click', () => showImport(false));
+  $('import-file').addEventListener('change', (e) => previewFile(e.target.files[0]));
+  $('import-confirm').addEventListener('click', runImport);
+  window.addEventListener('online', sync);
+
+  // Downloaded articles first, so the page is usable with no network.
+  await serial(async () => {
+    const saved = await store.get('snapshot');
+    if (saved) data = applyPending(saved, (await store.get('pending')) || {});
+    render();
+  });
+  await sync();
+  const wanted = Number(query.get('item'));
+  if (wanted && data.items.some(i => i.id === wanted)) openArticle(wanted);
+  refresh();
+}
+
+start();

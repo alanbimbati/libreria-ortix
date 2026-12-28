@@ -18,9 +18,11 @@ Server Express (`server/`), interfaccia web (`public/`) e app Android che la mos
 
 ## Riportare le novità da Codexa
 
-Upstream è `https://codeberg.org/thj/codexa.git`; nel clone attuale è il remoto `origin`, mentre il fork Ortix è `github`. Base di partenza: `327c6fb`. `git fetch origin && git merge origin/main`, poi `npm ci && npm test`. File solo Ortix: `server/utils/library.js`, `server/utils/untrusted.js`, `server/security.test.js`, `server/utils/epub.test.js`.
+Upstream è `https://codeberg.org/thj/codexa.git`; nel clone attuale è il remoto `origin`, mentre il fork Ortix è `github`. Base di partenza: `327c6fb`. `git fetch origin && git merge origin/main`, poi `npm ci && npm test`. File solo Ortix: `server/utils/library.js`, `server/utils/untrusted.js`, `server/security.test.js`, `server/utils/epub.test.js` e tutto il Feeder (`server/routes/feeder.js`, `server/utils/feeder*.js`, `server/feeder.test.js`, `public/feeder.html`, `public/js/feeder*.js`).
 
 ## Punti fragili
+
+- **Feeder** (`docs/feeder.md`): i feed sono indirizzi scelti da fuori. Ogni download passa da `server/utils/feederFetch.js`, che rifiuta gli indirizzi interni; il testo degli articoli si mostra solo con `textContent`.
 
 - **`trust proxy` = 1** (`server/index.js`): giusto solo con **un** proxy davanti che imposta `X-Forwarded-For`. Se la porta del server è raggiungibile direttamente, chiunque può falsificare l'indirizzo e aggirare il limite di tentativi all'accesso. Con un proxy sulla stessa macchina pubblicare `127.0.0.1:3000:3000`; con due proxy in fila serve 2.
 - **File ricevuti da fuori:** estensioni delle copertine, limiti di dimensione e intestazione che blocca gli script stanno in `server/utils/untrusted.js`. Chi aggiunge un percorso che serve file altrui usi `UNTRUSTED_CSP`.

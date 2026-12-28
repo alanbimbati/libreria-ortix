@@ -198,6 +198,7 @@ html[data-lib-theme="night"] .nav-icon-github,
 /* E-ink theme: swap coloured icons for black-and-white variants */
 html[data-lib-theme="eink"] .nav-icon-codexa            { content: url('/images/codexa_bw.svg'); }
 html[data-lib-theme="eink"] .nav-icon-all-library       { content: url('/images/all_library_bw.svg'); }
+html[data-lib-theme="eink"] .nav-icon-feeder            { content: url('/images/feeder_bw.svg'); }
 html[data-lib-theme="eink"] .nav-icon-currently-reading { content: url('/images/currently_reading_bw.svg'); }
 html[data-lib-theme="eink"] .nav-icon-shelf             { content: url('/images/shelf_bw.svg'); }
 html[data-lib-theme="eink"] .nav-icon-opds-shelf        { content: url('/images/opds_shelf_bw.svg'); }
