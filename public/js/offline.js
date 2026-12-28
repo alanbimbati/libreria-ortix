@@ -29,8 +29,44 @@ function openDB() {
         db.createObjectStore(STORE, { keyPath: 'id' });
       }
     };
-    req.onsuccess  = e => { _db = e.target.result; resolve(_db); };
+    req.onsuccess  = e => {
+      const db = e.target.result;
+      restoreMeta(db).catch(err => console.warn('[offline] restore failed', err)).then(() => { _db = db; resolve(db); });
+    };
     req.onerror    = e => reject(e.target.error);
+  });
+}
+
+// Android app: a second copy of the details of each downloaded book (see durevole.js), so that
+// a database lost to a forced stop does not hide books whose file is still here.
+const META_KEY = 'br_offline_meta_';
+
+function writeTx(db) {
+  return db.transaction(STORE, 'readwrite', { durability: 'strict' });
+}
+
+async function restoreMeta(db) {
+  if (!window.OrtixDurevoleAttiva) return;
+  const rows = await new Promise((resolve, reject) => {
+    const req = db.transaction(STORE, 'readonly').objectStore(STORE).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror   = () => reject(req.error);
+  });
+  const have = new Set(rows.map(r => String(r.id)));
+  rows.forEach(r => localStorage.setItem(META_KEY + r.id, JSON.stringify(r)));
+  const cache = await caches.open(BOOKS_CACHE_NAME);
+  const lost = [];
+  for (const key of Object.keys(localStorage)) {
+    if (!key.startsWith(META_KEY) || have.has(key.slice(META_KEY.length))) continue;
+    const id = Number(key.slice(META_KEY.length));
+    if (await cache.match(`/offline/books/${id}/epub`)) lost.push(JSON.parse(localStorage.getItem(key)));
+  }
+  if (!lost.length) return;
+  await new Promise((resolve, reject) => {
+    const tx = writeTx(db);
+    lost.forEach(row => tx.objectStore(STORE).put(row));
+    tx.oncomplete = () => resolve();
+    tx.onerror    = () => reject(tx.error);
   });
 }
 
@@ -49,8 +85,8 @@ export async function saveBookMeta(book) {
     } catch { status = 'meta'; }
   }
   return new Promise((resolve, reject) => {
-    const tx  = db.transaction(STORE, 'readwrite');
-    tx.objectStore(STORE).put({
+    const tx  = writeTx(db);
+    const row = {
       id:             book.id,
       title:          book.title          || '',
       author:         book.author         || '',
@@ -65,7 +101,9 @@ export async function saveBookMeta(book) {
       pages:          book.pages          || null,
       publisher:      book.publisher      || null,
       language:       book.language       || null,
-    });
+    };
+    if (window.OrtixDurevoleAttiva) localStorage.setItem(META_KEY + row.id, JSON.stringify(row));
+    tx.objectStore(STORE).put(row);
     tx.oncomplete = () => resolve();
     tx.onerror    = e => reject(e.target.error);
   });
@@ -92,7 +130,8 @@ export async function getAllBooks() {
 export async function removeBook(bookId) {
   const db = await openDB();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, 'readwrite');
+    const tx = writeTx(db);
+    if (window.OrtixDurevoleAttiva) localStorage.removeItem(META_KEY + Number(bookId));
     tx.objectStore(STORE).delete(Number(bookId));
     tx.oncomplete = () => resolve();
     tx.onerror    = e => reject(e.target.error);

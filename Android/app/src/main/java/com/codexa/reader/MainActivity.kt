@@ -90,6 +90,7 @@ class MainActivity : AppCompatActivity() {
             if (url != getSavedUrl()) feederBridge.forgetLauncherList()
             saveUrl(url)
             feederBridge.attach(webView)
+            durableStore.attach(webView, originOf(getSavedUrl()))
             // Reset in case a previous SSO attempt never made it back to serverHost (e.g. the
             // user backed out mid-flow instead) — a stale true here would wrongly let the next
             // genuine external link stay in-WebView instead of opening the system browser.
@@ -125,6 +126,9 @@ class MainActivity : AppCompatActivity() {
     // Shared folder and Launcher list of the Feeder, only for pages of the configured server.
     private val feederBridge = FeederBridge(this) { getSavedUrl() }
 
+    // Offline changes that must survive the app being killed.
+    private val durableStore by lazy { DurableStore(this) { originOf(getSavedUrl()) } }
+
     // -------------------------------------------------------------------------
     // JS bridge — exposed to JavaScript as window.AndroidCodexa
     // -------------------------------------------------------------------------
@@ -139,6 +143,13 @@ class MainActivity : AppCompatActivity() {
         /** Returns the app version string so the web side can gate features. */
         @JavascriptInterface
         fun getAppVersion(): String = BuildConfig.VERSION_NAME
+
+        @JavascriptInterface
+        fun durableAll(key: String): String? = durableStore.all(key)
+
+        @JavascriptInterface
+        fun durablePut(key: String, name: String, value: String?): Double =
+            durableStore.put(key, name, value).toDouble()
 
         /** Can be called from web JS to open the change-server screen. */
         @JavascriptInterface
@@ -243,6 +254,7 @@ class MainActivity : AppCompatActivity() {
 
         configureWebView()
         feederBridge.attach(webView)
+        durableStore.attach(webView, originOf(getSavedUrl()))
 
         val savedUrl = getSavedUrl()
         if (savedUrl != null) {

@@ -81,15 +81,6 @@ class FeederBridge(private val activity: AppCompatActivity, private val server: 
         store.clearPublished()
     }
 
-    private fun originOf(url: String?): String? {
-        val uri = url?.let { Uri.parse(it) } ?: return null
-        val scheme = uri.scheme?.lowercase()
-        val host = uri.host
-        if ((scheme != "http" && scheme != "https") || host.isNullOrEmpty()) return null
-        val name = if (host.contains(':') && !host.startsWith("[")) "[$host]" else host
-        return "$scheme://$name" + if (uri.port > 0) ":${uri.port}" else ""
-    }
-
     private fun handle(data: String?, reply: JavaScriptReplyProxy) {
         val message = try {
             JSONObject(data ?: return)
@@ -178,4 +169,14 @@ class FeederBridge(private val activity: AppCompatActivity, private val server: 
     private companion object {
         const val NAME = "OrtixFeeder"
     }
+}
+
+/** "scheme://host[:port]" of a web address, or null. */
+internal fun originOf(url: String?): String? {
+    val uri = url?.let { Uri.parse(it) } ?: return null
+    val scheme = uri.scheme?.lowercase()
+    val host = uri.host
+    if ((scheme != "http" && scheme != "https") || host.isNullOrEmpty()) return null
+    val name = if (host.contains(':') && !host.startsWith("[")) "[$host]" else host
+    return "$scheme://$name" + if (uri.port > 0) ":${uri.port}" else ""
 }

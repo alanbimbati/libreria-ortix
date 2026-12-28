@@ -11,6 +11,7 @@
   <!-- Chrome 83 WebView (inkPalmPlus/zxh_wv_te): when any SW controls the page,
        return-without-respondWith for same-origin fetch() causes the response to hang
        forever — regardless of file size. Ensure no SW is active before the page runs. -->
+  <script src="/js/durevole.js"></script>
   <script>
     (function () {
       if (!('serviceWorker' in navigator)) return;
