@@ -941,5 +941,13 @@
     "feeder.error_opml":  "The file is not a valid OPML.",
     "feeder.error_opml_too_big":  "OPML file too large.",
     "feeder.error_url":  "Invalid address: http or https needed.",
-    "feeder.error_too_many":  "Too many feeds: the limit is 2000."
+    "feeder.error_too_many":  "Too many feeds: the limit is 2000.",
+    "feeder.folder_choose":  "Ordner wählen",
+    "feeder.folder_none":  "Kein geteilter Ordner.",
+    "feeder.folder_ok":  "Geteilter Ordner: {folder}.",
+    "feeder.folder_private":  "{n} Feeds mit privater Adresse bleiben außerhalb des Ordners.",
+    "feeder.folder_error":  "Der Ordner ist nicht lesbar: bitte erneut wählen.",
+    "feeder.launcher_show":  "Im Launcher anzeigen",
+    "feeder.launcher_help":  "Ortix Launcher sieht nur Titel, Status und Gruppe der hier gewählten Gruppen.",
+    "feeder.no_group":  "Ohne Gruppe"
 }

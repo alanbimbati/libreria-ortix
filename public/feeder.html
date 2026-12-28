@@ -34,6 +34,8 @@
     .import-list { list-style: none; padding-left: 1.2rem; }
     .import-label { display: block; padding: 6px 0; overflow-wrap: anywhere; }
     .import-group { font-weight: 600; }
+    #feeder-ortix { margin-bottom: 8px; }
+    #feeder-ortix p { color: var(--color-text-muted); font-size: .85rem; margin: 6px 0; }
   </style>
 </head>
 <body>
@@ -45,6 +47,15 @@
       <button type="button" id="feeder-import-open" class="btn btn-secondary btn-sm" data-i18n="feeder.import">Importa OPML</button>
     </div>
     <p id="feeder-status" role="status"></p>
+
+    <details id="feeder-ortix" class="hidden">
+      <summary>Ortix</summary>
+      <p id="ortix-folder" role="status"></p>
+      <button type="button" id="ortix-choose" class="btn btn-secondary btn-sm" data-i18n="feeder.folder_choose">Scegli cartella</button>
+      <label class="import-label"><input type="checkbox" id="ortix-launcher" /> <span data-i18n="feeder.launcher_show">Mostra nel Launcher</span></label>
+      <p data-i18n="feeder.launcher_help">Ortix Launcher vede solo titoli, stato e gruppo, per i gruppi scelti qui.</p>
+      <ul id="ortix-groups" class="import-list hidden"></ul>
+    </details>
 
     <section id="feeder-import" class="hidden">
       <p data-i18n="feeder.import_help">Scegli un file OPML: prima di importare vedi gruppi e feed.</p>

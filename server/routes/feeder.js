@@ -9,6 +9,7 @@ const { getDb } = require('../db');
 const { authenticateToken } = require('../middleware/auth');
 const { parseOpml, parseFeed, httpUrl, MAX_ENTRIES } = require('../utils/feederXml');
 const { fetchFeed } = require('../utils/feederFetch');
+const { exportShared, mergeShared, addSubscription, removeSubscription, MAX_SUBS } = require('../utils/feederShare');
 
 const router = express.Router();
 router.use(authenticateToken);
@@ -17,18 +18,22 @@ const SNAPSHOT_ITEMS = 1000;
 const REFRESH_BUDGET_MS = 20000;
 const REFRESH_PARALLEL = 4;
 const MIN_REFETCH_MS = 60 * 1000;
-const MAX_SUBS = 2000;
 
 const fetchLimiter = rateLimit({
   windowMs: 10 * 60 * 1000, max: 120, standardHeaders: true, legacyHeaders: false,
   keyGenerator: (req) => `feeder:${req.user.id}`,
 });
 
-const wrap = (fn) => (req, res) => Promise.resolve(fn(req, res)).catch((err) => {
-  if (err.status === 400) return res.status(400).json({ error: err.message });
-  console.error('[feeder]', err.message);
-  res.status(500).json({ error: 'Internal server error' });
-});
+// The async function also catches what a handler throws straight away.
+const wrap = (fn) => async (req, res) => {
+  try {
+    await fn(req, res);
+  } catch (err) {
+    if (err.status === 400) return res.status(400).json({ error: err.message });
+    console.error('[feeder]', err.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
 
 const folderKey = (path) => JSON.stringify(path);
 
@@ -45,7 +50,7 @@ function snapshot(userId) {
   // Newest items, plus every saved one however old.
   const items = db.prepare(`
     SELECT id, feed_url AS url, title, link, author, published_at AS publishedAt, content,
-           is_read AS read, is_saved AS saved
+           is_read AS read, is_saved AS saved, read_at AS readAt, saved_at AS savedAt
     FROM feeder_items
     WHERE user_id = @userId AND (is_saved = 1 OR id IN (
       SELECT id FROM feeder_items WHERE user_id = @userId
@@ -59,14 +64,12 @@ function snapshot(userId) {
 function subscribe(userId, { folders, feeds }) {
   const db = getDb();
   const addFolder = db.prepare('INSERT OR IGNORE INTO feeder_folders (user_id, folder, position) VALUES (?, ?, ?)');
-  const addSub = db.prepare(`INSERT OR IGNORE INTO feeder_subs (user_id, feed_url, title, site_url, folder, position)
-    VALUES (?, ?, ?, ?, ?, ?)`);
   const count = db.prepare('SELECT COUNT(*) AS n FROM feeder_subs WHERE user_id = ?');
   return db.transaction(() => {
     let added = 0;
     for (const f of folders) addFolder.run(userId, folderKey(f.path), f.id);
     for (const f of feeds) {
-      added += addSub.run(userId, f.url, f.title, f.siteUrl, folderKey(f.folder), f.id).changes;
+      added += addSubscription(userId, { ...f, position: f.id });
     }
     if (count.get(userId).n > MAX_SUBS) {
       throw Object.assign(new Error('feeder.error_too_many'), { status: 400 });
@@ -118,37 +121,44 @@ router.post('/subscriptions', wrap((req, res) => {
 
 router.delete('/subscriptions/:id', wrap((req, res) => {
   const db = getDb();
-  const sub = db.prepare('SELECT feed_url FROM feeder_subs WHERE id = ? AND user_id = ?').get(req.params.id, req.user.id);
+  const sub = db.prepare('SELECT feed_url, folder, added_at FROM feeder_subs WHERE id = ? AND user_id = ?')
+    .get(req.params.id, req.user.id);
   if (!sub) return res.status(404).json({ error: 'Not found' });
-  db.transaction(() => {
-    db.prepare('DELETE FROM feeder_subs WHERE id = ? AND user_id = ?').run(req.params.id, req.user.id);
-    if (db.prepare('SELECT 1 FROM feeder_subs WHERE user_id = ? AND feed_url = ?').get(req.user.id, sub.feed_url)) return;
-    // Saved articles stay, the rest goes with the subscription.
-    db.prepare('DELETE FROM feeder_items WHERE user_id = ? AND feed_url = ? AND is_saved = 0').run(req.user.id, sub.feed_url);
-    db.prepare('DELETE FROM feeder_feeds WHERE user_id = ? AND feed_url = ?').run(req.user.id, sub.feed_url);
-  })();
+  db.transaction(() => removeSubscription(req.user.id, sub.feed_url, JSON.parse(sub.folder),
+    Math.max(Date.now(), sub.added_at + 1)))();
   res.status(204).end();
 }));
 
 // Changes made on a device, possibly while offline. `ago` is how long before this request the
 // change was made (milliseconds): a device with a wrong clock cannot win over a newer change.
+// `seen` is the stamp the device was looking at: if nothing happened since, its change comes
+// after that stamp, even when it was set by a device whose clock runs ahead.
 router.post('/state', wrap((req, res) => {
   const changes = Array.isArray(req.body?.changes) ? req.body.changes.slice(0, 5000) : [];
   const db = getDb();
   const now = Date.now();
-  const update = {
-    read: db.prepare('UPDATE feeder_items SET is_read = ?, read_at = ? WHERE id = ? AND user_id = ? AND read_at <= ?'),
-    saved: db.prepare('UPDATE feeder_items SET is_saved = ?, saved_at = ? WHERE id = ? AND user_id = ? AND saved_at <= ?'),
-  };
+  const fields = Object.fromEntries(['read', 'saved'].map(f => [f, {
+    get: db.prepare(`SELECT ${f}_at AS at FROM feeder_items WHERE id = ? AND user_id = ?`),
+    set: db.prepare(`UPDATE feeder_items SET is_${f} = ?, ${f}_at = ? WHERE id = ? AND user_id = ?`),
+  }]));
   db.transaction(() => {
     for (const c of changes) {
       if (!c || (c.field !== 'read' && c.field !== 'saved') || !Number.isInteger(c.id)) continue;
-      const at = now - Math.max(0, Number(c.ago) || 0);
-      update[c.field].run(c.value ? 1 : 0, at, c.id, req.user.id, at);
+      const stored = fields[c.field].get.get(c.id, req.user.id);
+      if (!stored) continue;
+      let at = now - Math.max(0, Number(c.ago) || 0);
+      if (c.seen === stored.at) at = Math.max(at, stored.at + 1);
+      if (stored.at <= at) fields[c.field].set.run(c.value ? 1 : 0, at, c.id, req.user.id);
     }
   })();
   res.json({ ok: true });
 }));
+
+// The exchange with the folder shared through Ortix. The app reads and writes the files; the
+// merging happens here, so every device follows the same rules.
+router.get('/shared/export', wrap((req, res) => res.json(exportShared(req.user.id))));
+
+router.post('/shared/import', wrap((req, res) => res.json({ changed: mergeShared(req.user.id, req.body) })));
 
 async function refreshOne(userId, url) {
   const db = getDb();

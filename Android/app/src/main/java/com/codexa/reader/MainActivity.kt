@@ -87,7 +87,9 @@ class MainActivity : AppCompatActivity() {
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             val url = result.data?.getStringExtra(ServerSelectActivity.RESULT_URL) ?: return@registerForActivityResult
+            if (url != getSavedUrl()) feederBridge.forgetLauncherList()
             saveUrl(url)
+            feederBridge.attach(webView)
             // Reset in case a previous SSO attempt never made it back to serverHost (e.g. the
             // user backed out mid-flow instead) — a stale true here would wrongly let the next
             // genuine external link stay in-WebView instead of opening the system browser.
@@ -119,6 +121,9 @@ class MainActivity : AppCompatActivity() {
         fileChooserCallback?.onReceiveValue(uris)
         fileChooserCallback = null
     }
+
+    // Shared folder and Launcher list of the Feeder, only for pages of the configured server.
+    private val feederBridge = FeederBridge(this) { getSavedUrl() }
 
     // -------------------------------------------------------------------------
     // JS bridge — exposed to JavaScript as window.AndroidCodexa
@@ -237,6 +242,7 @@ class MainActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, onBackCallback)
 
         configureWebView()
+        feederBridge.attach(webView)
 
         val savedUrl = getSavedUrl()
         if (savedUrl != null) {
@@ -269,6 +275,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         webView.onResume()
+        feederBridge.onResume()
         registerNetworkCallback()
         // Trigger sync in case device was offline while sleeping and is now connected
         if (isOnReader()) triggerNetworkRestoreSync()
@@ -286,6 +293,7 @@ class MainActivity : AppCompatActivity() {
         // Detach and destroy the WebView to release its resources and avoid leaks.
         (webView.parent as? android.view.ViewGroup)?.removeView(webView)
         webView.destroy()
+        feederBridge.close()
         super.onDestroy()
     }
 
@@ -554,6 +562,8 @@ class MainActivity : AppCompatActivity() {
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                 super.onPageStarted(view, url, favicon)
                 volumeKeyModeEnabled = false
+                // Signed out: the Launcher stops showing that account's titles.
+                if (Uri.parse(url).path?.endsWith("/login.html") == true) feederBridge.forgetLauncherList()
                 // Exit immersive mode when navigating away from reader
                 val isReader = url.contains("/reader.html", ignoreCase = true)
                 runOnUiThread { setImmersiveMode(isReader) }

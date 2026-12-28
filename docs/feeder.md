@@ -32,30 +32,43 @@
 - Uscendo dall'account la copia offline resta sul dispositivo, separata per utente (come i libri scaricati).
 - Con un proxy di rete in mezzo (`HTTP_PROXY`) i download non lo usano.
 
-## DA APPROVARE: sincronizzazione «tramite Ortix»
-La richiesta dice «sincronizzazione tramite Ortix di iscrizioni, gruppi, letti e salvati». Due letture:
+## Scambio tramite la cartella di Ortix
+Solo nell'app Android: nella pagina Feeder, sezione **Ortix** → «Scegli cartella». Se Ortix File riconosce
+Libreria (APK firmato) dà la sua cartella `Libreria`; altrimenti si apre la scelta di sistema (le build di
+prova passano di qui). La scelta è per account e il login web resta com'è.
 
-| | A. Account di Ortix Libreria (fatto) | B. Cartella sincronizzata da Ortix (Syncthing) |
-|---|---|---|
-| Come | Il server che c'è già | File di stato in una cartella, con il client `CentroOrtix` |
-| Cambi | Solo tabelle e percorsi nuovi | Ponte Android fra pagina web e file, registrazione della firma di Libreria in Ortix, unione dei conflitti; il browser resta fuori |
-| Senza server | No | Lo stato viaggia, ma i feed li scarica comunque il server |
-| Segreti | Restano sul server e nei dispositivi dell'account | Gli indirizzi con chiave finiscono nei file condivisi |
+- Ogni installazione scrive **solo il suo** file `ortix-feeder-<numero a caso>.json` e legge tutti gli
+  `ortix-feeder-*.json`, copie di conflitto di Syncthing comprese. File a metà, rovinati, di altro formato o
+  troppo grandi si saltano.
+- L'unione la fa il server di Libreria (`server/utils/feederShare.js`): per ogni iscrizione e per letto e
+  salvato di ogni articolo vince il cambio più recente; a parità vince «sì» (e la rimozione). Rileggere non
+  cambia niente e il file si riscrive solo se il contenuto cambia.
+- Le rimozioni restano segnate (`feeder_removed`): un file vecchio di un altro dispositivo non fa tornare un
+  feed tolto; aggiungerlo di nuovo sì.
+- Un file contiene gruppi, iscrizioni (indirizzo, titolo), articoli letti o salvati (al massimo 5000, circa
+  1,9 MB) e il testo dei soli salvati. **Niente** utenti, password, gettoni, chiavi o indirizzo del server.
+- I feed con indirizzo «privato» (utente e password, parametri come `token` o `key`, pezzi lunghi a caso)
+  restano fuori, coi loro articoli: la pagina dice quanti sono. Il filtro è prudente ma non può riconoscere
+  ogni segreto.
+- Lo scambio avviene quando la pagina raggiunge il **suo** server (l'unione sta lì). Senza rete si legge la
+  copia in IndexedDB e le modifiche partono dopo. Dal browser del computer non c'è accesso alla cartella: si
+  vede ciò che ha il proprio server.
+- Le date vengono dall'orologio del server che ha registrato il cambio. Un cambio fatto **dopo aver visto**
+  quello altrui vince anche se l'altro orologio è avanti; fra cambi fatti separati, con orologi sbagliati,
+  può vincere il meno recente.
 
-**Proposta: A.** B si può aggiungere dopo senza rifare A (esporta e unisce lo stesso stato).
+## Elenco per Ortix Launcher
+Nella sezione **Ortix**: «Mostra nel Launcher» (spento all'inizio) e i gruppi da mostrare.
 
-## DA APPROVARE: contratto dei dati per il pannello del Launcher
-Il Launcher non ha il permesso di rete («Senza rete», deciso da Alan), quindi non può chiedere al server.
+- L'app tiene in un file privato i gruppi scelti e fino a 50 articoli da leggere o salvati: identificatore,
+  titolo, gruppo, stato, data. Niente indirizzi, nomi dei feed o testo.
+- `content://dev.ortix.libreria.feeder/v1/gruppi` e `/v1/articoli`, sola lettura; l'extra `attivo` del
+  cursore dice se l'elenco è acceso.
+- Risponde solo a `it.ortix.launcher` firmato con il suo certificato (le build di prova anche a
+  `it.ortix.launcher.debug` firmato come loro). Il Launcher a sua volta accetta solo la Libreria firmata.
+- Uscendo dall'account o cambiando server l'elenco si cancella. I titoli sono quelli dell'ultima apertura
+  del Feeder.
+- Il ponte `window.OrtixFeeder` esiste solo per le pagine del server configurato (serve una WebView che
+  supporti `WEB_MESSAGE_LISTENER`).
 
-**Proposta:** un `ContentProvider` nell'app Libreria, in sola lettura, alimentato dall'app stessa.
-- Riempimento: dopo ogni sincronizzazione la pagina passa all'app (ponte JavaScript) gruppi e al massimo
-  50 articoli da leggere: `id`, `gruppo` (elenco di nomi), `feed`, `titolo`, `quando`. Niente indirizzi,
-  testo o gettone di accesso. L'app li tiene in un file privato.
-- Lettura: `content://dev.ortix.libreria.feeder/gruppi` e `/articoli`, con un numero di versione.
-- Chi può leggere: solo `it.ortix.launcher`, controllando pacchetto **e** impronta SHA-256 del certificato
-  (le due app hanno chiavi diverse, quindi un permesso «signature» non basta).
-- Il ponte va esposto solo alla pagina del server configurato; all'uscita e al cambio server il file si svuota.
-- I titoli sono quelli dell'ultima apertura di Libreria: il pannello lo deve dire.
-
-Cambia l'architettura dell'app Android (oggi è solo una finestra web), perciò **non è realizzata**.
-Esiste già solo l'apertura: azione `dev.ortix.libreria.action.FEEDER`, extra `folder` (JSON) e `item` (numero).
+Apertura dal Launcher: azione `dev.ortix.libreria.action.FEEDER`, extra `folder` (JSON) e `item` (numero).

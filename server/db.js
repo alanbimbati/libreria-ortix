@@ -290,7 +290,17 @@ function initDb() {
       site_url TEXT    NOT NULL DEFAULT '',
       folder   TEXT    NOT NULL DEFAULT '[]',
       position INTEGER NOT NULL DEFAULT 0,
+      added_at INTEGER NOT NULL DEFAULT 0,
       UNIQUE(user_id, feed_url, folder)
+    );
+
+    -- Removed subscriptions, so another device sharing its state does not bring them back.
+    CREATE TABLE IF NOT EXISTS feeder_removed (
+      user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      feed_url   TEXT    NOT NULL,
+      folder     TEXT    NOT NULL,
+      removed_at INTEGER NOT NULL,
+      PRIMARY KEY (user_id, feed_url, folder)
     );
 
     CREATE TABLE IF NOT EXISTS feeder_feeds (

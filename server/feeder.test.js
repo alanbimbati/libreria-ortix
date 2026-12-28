@@ -68,8 +68,10 @@ function device() {
       return res.body;
     },
     sync: () => syncFeeder({ store: dev.store, api: dev.api }),
-    change: async (id, field, value, at) => dev.store.set('pending',
-      queueChange((await dev.store.get('pending')) || {}, id, field, value, at)),
+    change: async (id, field, value, at) => {
+      const seen = (await dev.store.get('snapshot'))?.items.find(i => i.id === id)?.[`${field}At`];
+      await dev.store.set('pending', queueChange((await dev.store.get('pending')) || {}, id, field, value, at, seen || 0));
+    },
   };
   return dev;
 }
@@ -155,6 +157,11 @@ test('feeds cannot point at this computer or the home network unless the server 
 test('the Feeder needs a login', async () => {
   assert.equal((await call('/api/feeder/snapshot', { auth: null })).status, 401);
   assert.equal((await post('/api/feeder/opml/preview', { opml: opml() }, 'finto')).status, 401);
+});
+
+test('a file that is not OPML is answered with a message the page can show', async () => {
+  const res = await post('/api/feeder/opml/preview', { opml: '<html></html>' });
+  assert.deepEqual([res.status, res.body.error], [400, 'feeder.error_opml']);
 });
 
 test('preview shows everything and writes nothing; import takes only what was chosen, once', async () => {

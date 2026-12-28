@@ -941,5 +941,13 @@
     "feeder.error_opml":  "The file is not a valid OPML.",
     "feeder.error_opml_too_big":  "OPML file too large.",
     "feeder.error_url":  "Invalid address: http or https needed.",
-    "feeder.error_too_many":  "Too many feeds: the limit is 2000."
+    "feeder.error_too_many":  "Too many feeds: the limit is 2000.",
+    "feeder.folder_choose":  "Izberi mapo",
+    "feeder.folder_none":  "Ni deljene mape.",
+    "feeder.folder_ok":  "Deljena mapa: {folder}.",
+    "feeder.folder_private":  "{n} virov z zasebnim naslovom ostane zunaj mape.",
+    "feeder.folder_error":  "Mape ni mogoče prebrati: izberite jo znova.",
+    "feeder.launcher_show":  "Pokaži v Launcherju",
+    "feeder.launcher_help":  "Ortix Launcher vidi le naslove, stanje in skupino za tukaj izbrane skupine.",
+    "feeder.no_group":  "Brez skupine"
 }

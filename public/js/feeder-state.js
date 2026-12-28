@@ -5,8 +5,10 @@
  */
 
 /** Record a change; a newer one for the same article and field replaces the older. */
-export function queueChange(pending, id, field, value, at = Date.now()) {
-  return { ...pending, [`${id}:${field}`]: { id, field, value: !!value, at } };
+export function queueChange(pending, id, field, value, at = Date.now(), seen = 0) {
+  const key = `${id}:${field}`;
+  // `seen` is the stamp of the state this device had before its first still-unsent change.
+  return { ...pending, [key]: { id, field, value: !!value, at, seen: pending[key]?.seen ?? seen } };
 }
 
 /** The snapshot as this device should show it: server state plus what is still waiting. */
@@ -28,7 +30,7 @@ export async function syncFeeder({ store, api, now = Date.now }) {
   if (list.length) {
     await api('/feeder/state', {
       method: 'POST',
-      body: JSON.stringify({ changes: list.map(c => ({ id: c.id, field: c.field, value: c.value, ago: now() - c.at })) }),
+      body: JSON.stringify({ changes: list.map(c => ({ id: c.id, field: c.field, value: c.value, ago: now() - c.at, seen: c.seen })) }),
     });
     const left = (await store.get('pending')) || {};
     for (const [key, c] of Object.entries(sent)) {

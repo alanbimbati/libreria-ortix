@@ -941,5 +941,13 @@
     "feeder.error_opml":  "The file is not a valid OPML.",
     "feeder.error_opml_too_big":  "OPML file too large.",
     "feeder.error_url":  "Invalid address: http or https needed.",
-    "feeder.error_too_many":  "Too many feeds: the limit is 2000."
+    "feeder.error_too_many":  "Too many feeds: the limit is 2000.",
+    "feeder.folder_choose":  "Escolher pasta",
+    "feeder.folder_none":  "Nenhuma pasta partilhada.",
+    "feeder.folder_ok":  "Pasta partilhada: {folder}.",
+    "feeder.folder_private":  "{n} feeds com endereço privado ficam fora da pasta.",
+    "feeder.folder_error":  "Não é possível ler a pasta: escolha-a novamente.",
+    "feeder.launcher_show":  "Mostrar no Launcher",
+    "feeder.launcher_help":  "O Ortix Launcher vê apenas títulos, estado e grupo dos grupos marcados aqui.",
+    "feeder.no_group":  "Sem grupo"
 }

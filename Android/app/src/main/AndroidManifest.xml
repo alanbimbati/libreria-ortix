@@ -4,6 +4,13 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <!-- Ortix File, for the shared folder; Ortix Launcher, to check its signature. -->
+    <queries>
+        <package android:name="it.ortix.file" />
+        <package android:name="it.ortix.launcher" />
+        <package android:name="it.ortix.launcher.debug" />
+    </queries>
+
     <application
         android:allowBackup="true"
         android:enableOnBackInvokedCallback="true"
@@ -32,5 +39,11 @@
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+
+        <!-- Read-only; the provider itself lets in only Ortix Launcher. -->
+        <provider
+            android:name=".FeederProvider"
+            android:authorities="${applicationId}.feeder"
+            android:exported="true" />
     </application>
 </manifest>

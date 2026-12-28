@@ -5,6 +5,7 @@ import { apiFetch, getToken } from './api.js';
 import { initI18n, t } from './i18n.js';
 import { syncStatusBarAppearance } from './ui.js';
 import { queueChange, applyPending, syncFeeder } from './feeder-state.js';
+import { appBridge, importFolder, folderDocument, launcherList, groupKey } from './feeder-shared.js';
 
 const $ = (id) => document.getElementById(id);
 const PAGE = 100;
@@ -53,24 +54,107 @@ const serial = (job) => (chain = chain.then(job, job));
 
 function setStatus(text) { $('feeder-status').textContent = text || ''; }
 
+// ── Ortix: shared folder and Launcher (only inside the Android app) ──────────
+const ortix = appBridge(window.OrtixFeeder);
+const imported = new Map();
+let folderName = '';
+let launcher = { enabled: false, groups: [] };
+const ask = (type, extra, timeout) => ortix(type, { account: String(userKey()), ...extra }, timeout);
+
+async function shareFolder() {
+  if (!ortix || !folderName) return;
+  try {
+    const { files } = await ask('read');
+    if (await importFolder({ files, api: apiFetch, done: imported })) {
+      data = await syncFeeder({ store, api: apiFetch });
+    }
+    const { text, privateFeeds } = await folderDocument(apiFetch);
+    await ask('write', { text });
+    showFolder(privateFeeds);
+  } catch {
+    $('ortix-folder').textContent = t('feeder.folder_error');
+  }
+}
+
+function showFolder(privateFeeds = 0) {
+  const lines = [folderName ? t('feeder.folder_ok', { folder: folderName }) : t('feeder.folder_none')];
+  if (privateFeeds) lines.push(t('feeder.folder_private', { n: privateFeeds }));
+  $('ortix-folder').textContent = lines.join(' ');
+}
+
+function publishLauncher() {
+  if (!ortix) return;
+  ask('publish', launcherList(data, launcher)).catch(() => {});
+}
+
+function renderLauncherGroups() {
+  if (!ortix) return;
+  const paths = [...(data.subs.some(s => !s.folder.length) ? [[]] : []), ...data.folders];
+  $('ortix-launcher').checked = launcher.enabled;
+  $('ortix-groups').classList.toggle('hidden', !launcher.enabled);
+  $('ortix-groups').replaceChildren(...paths.map(path => {
+    const box = el('input', { type: 'checkbox', checked: launcher.groups.includes(groupKey(path)) });
+    box.addEventListener('change', () => {
+      const groups = launcher.groups.filter(g => g !== groupKey(path));
+      setLauncher({ ...launcher, groups: box.checked ? [...groups, groupKey(path)] : groups });
+    });
+    const name = path.length ? path.join(' / ') : t('feeder.no_group');
+    return el('li', {}, el('label', { className: 'import-label' }, box, el('span', { textContent: ` ${name}` })));
+  }));
+}
+
+async function setLauncher(choice) {
+  launcher = choice;
+  await store.set('launcher', choice);
+  renderLauncherGroups();
+  publishLauncher();
+}
+
+async function startOrtix() {
+  if (!ortix || userKey() === '') return;
+  launcher = (await store.get('launcher')) || launcher;
+  $('ortix-launcher').addEventListener('change', (e) => setLauncher({ ...launcher, enabled: e.target.checked }));
+  $('ortix-choose').addEventListener('click', async () => {
+    try {
+      // No time limit: the person is in a system screen.
+      folderName = (await ask('choose', {}, 0)).folder || '';
+      imported.clear();
+      showFolder();
+      await sync();
+    } catch {
+      $('ortix-folder').textContent = t('feeder.folder_error');
+    }
+  });
+  try {
+    folderName = (await ask('status')).folder || '';
+  } catch { return; }
+  showFolder();
+  $('feeder-ortix').classList.remove('hidden');
+}
+
 function sync() {
   return serial(async () => {
     try {
       data = await syncFeeder({ store, api: apiFetch });
       setStatus('');
+      await shareFolder();
     } catch {
       setStatus(t('feeder.offline'));
     }
     render();
+    publishLauncher();
   });
 }
 
+const seenStamp = (id, field) => data.items.find(i => i.id === id)?.[`${field}At`] || 0;
+
 async function change(id, field, value) {
   await serial(async () => {
-    const pending = queueChange((await store.get('pending')) || {}, id, field, value);
+    const pending = queueChange((await store.get('pending')) || {}, id, field, value, Date.now(), seenStamp(id, field));
     await store.set('pending', pending);
     data = applyPending(data, pending);
     render();
+    publishLauncher();
   });
   sync();
 }
@@ -182,6 +266,7 @@ function render() {
     b.classList.toggle('btn-primary', b.dataset.filter === filter));
   renderList();
   renderArticle();
+  renderLauncherGroups();
 }
 
 function openArticle(id) {
@@ -287,7 +372,7 @@ async function start() {
     const ids = visibleItems().filter(i => !i.read).map(i => i.id);
     await serial(async () => {
       let pending = (await store.get('pending')) || {};
-      ids.forEach(id => { pending = queueChange(pending, id, 'read', true); });
+      ids.forEach(id => { pending = queueChange(pending, id, 'read', true, Date.now(), seenStamp(id, 'read')); });
       await store.set('pending', pending);
       data = applyPending(data, pending);
       render();
@@ -326,6 +411,7 @@ async function start() {
   $('import-confirm').addEventListener('click', runImport);
   window.addEventListener('online', sync);
 
+  await startOrtix();
   // Downloaded articles first, so the page is usable with no network.
   await serial(async () => {
     const saved = await store.get('snapshot');
