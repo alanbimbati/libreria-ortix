@@ -31,7 +31,9 @@ function userKey() {
 }
 function idb(mode, run) {
   return openDb().then(db => new Promise((resolve, reject) => {
-    const tx = db.transaction('kv', mode);
+    // Written through to disk: Android ends apps at any time, and a half-written record makes
+    // Chromium drop the whole database, with the changes still waiting to be sent.
+    const tx = db.transaction('kv', mode, { durability: 'strict' });
     const req = run(tx.objectStore('kv'));
     tx.oncomplete = () => resolve(req.result);
     tx.onerror = () => reject(tx.error);

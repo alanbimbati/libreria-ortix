@@ -32,6 +32,17 @@
 - Uscendo dall'account la copia offline resta sul dispositivo, separata per utente (come i libri scaricati).
 - Con un proxy di rete in mezzo (`HTTP_PROXY`) i download non lo usano.
 
+- La copia offline e le modifiche in attesa si scrivono su disco subito (`durability: 'strict'`): senza, una
+  chiusura forzata dell'app poteva lasciare il database a metà, e la WebView lo cancellava per intero.
+
+## Provato su emulatore (Android 15, APK release firmati, dati inventati)
+Aggiornamento sopra Libreria 1.0.13 e Launcher 0.4.0 con login, server, libro scaricato e preferiti
+conservati; cartella scelta dal selettore di sistema, con importazione del file di un altro dispositivo;
+lettura dal Launcher; rifiuto di app con altra firma (anche col nome del Launcher) e di `adb shell`; finta
+Libreria ignorata dal Launcher; apertura dell'articolo toccato, anche a Libreria chiusa e senza rete;
+elenco cancellato all'uscita. **Non provati:** la cartella data da Ortix File (serve il suo APK firmato
+per x86_64), Syncthing vero fra due telefoni, un telefono reale.
+
 ## Scambio tramite la cartella di Ortix
 Solo nell'app Android: nella pagina Feeder, sezione **Ortix** → «Scegli cartella». Se Ortix File riconosce
 Libreria (APK firmato) dà la sua cartella `Libreria`; altrimenti si apre la scelta di sistema (le build di
