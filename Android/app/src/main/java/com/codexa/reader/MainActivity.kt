@@ -585,6 +585,16 @@ class MainActivity : AppCompatActivity() {
                 pendingHeaderScript?.let { view.evaluateJavascript(it, null) }
             }
 
+            // A server without the Feeder (older, or rolled back): show the library instead.
+            override fun onReceivedHttpError(
+                view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse
+            ) {
+                super.onReceivedHttpError(view, request, errorResponse)
+                if (request.isForMainFrame && errorResponse.statusCode == 404 &&
+                    request.url.path?.endsWith("/feeder.html") == true
+                ) getSavedUrl()?.let { view.loadUrl(it, getCustomHeaders()) }
+            }
+
             override fun onPageFinished(view: WebView, url: String) {
                 super.onPageFinished(view, url)
                 // Any page that finishes loading on our own host is proof we're past whatever
