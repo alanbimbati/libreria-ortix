@@ -243,6 +243,9 @@ class MainActivity : AppCompatActivity() {
         // a layout jump (blank gap below the status bar) when leaving the reader.
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
+        // Before any WebView exists: see ServiceWorkerRepair.
+        ServiceWorkerRepair.runOnce(this)
+
         if (BuildConfig.DEBUG) {
             WebView.setWebContentsDebuggingEnabled(true)
         }
