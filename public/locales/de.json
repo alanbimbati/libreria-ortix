@@ -910,6 +910,10 @@
   "error.invalid_lang_code": "Der Sprachcode muss 2-3 Buchstaben umfassen (z. B. \"en\", \"zh\").",
   "error.dict_name_conflict": "Für dieses Sprachpaar existiert bereits ein Wörterbuch mit diesem Namen.",
     "sidebar.feeder":  "Feeder",
+    "feeder.menu":  "More actions",
+    "feeder.images":  "Pictures",
+    "feeder.ortix":  "Folder and Launcher",
+    "feeder.add_feed":  "Add feed",
     "feeder.library":  "Library",
     "feeder.refresh":  "Refresh",
     "feeder.refreshing":  "Refreshing…",
@@ -948,6 +952,6 @@
     "feeder.folder_private":  "{n} Feeds mit privater Adresse bleiben außerhalb des Ordners.",
     "feeder.folder_error":  "Der Ordner ist nicht lesbar: bitte erneut wählen.",
     "feeder.launcher_show":  "Im Launcher anzeigen",
-    "feeder.launcher_help":  "Ortix Launcher sieht nur Titel, Status und Gruppe der hier gewählten Gruppen.",
+    "feeder.launcher_help":  "Ortix Launcher sees title, site, date, first words and a small picture, for the groups chosen here.",
     "feeder.no_group":  "Ohne Gruppe"
 }

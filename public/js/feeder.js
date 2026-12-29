@@ -6,6 +6,7 @@ import { initI18n, t } from './i18n.js';
 import { syncStatusBarAppearance } from './ui.js';
 import { queueChange, applyPending, syncFeeder } from './feeder-state.js';
 import { appBridge, importFolder, folderDocument, launcherList, groupKey } from './feeder-shared.js';
+import { picture, shrink, picturesOn, setPictures } from './feeder-images.js';
 
 const $ = (id) => document.getElementById(id);
 const PAGE = 100;
@@ -84,9 +85,24 @@ function showFolder(privateFeeds = 0) {
   $('ortix-folder').textContent = lines.join(' ');
 }
 
+const asText = (blob) => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(String(reader.result).split(',')[1]);
+  reader.onerror = () => reject(reader.error);
+  reader.readAsDataURL(blob);
+});
+
+let publishing = Promise.resolve();
 function publishLauncher() {
   if (!ortix) return;
-  ask('publish', launcherList(data, launcher)).catch(() => {});
+  publishing = publishing.then(async () => {
+    // The app answers with the pictures it does not have yet; an older app answers with none.
+    const { missing = [] } = await ask('publish', launcherList(data, launcher));
+    for (const id of missing) {
+      const blob = await picture(userKey(), id, 0);
+      if (blob) await ask('image', { article: id, data: await asText(await shrink(blob, 480, 0.7)) });
+    }
+  }).catch(() => {});
 }
 
 function renderLauncherGroups() {
@@ -131,7 +147,7 @@ async function startOrtix() {
     folderName = (await ask('status')).folder || '';
   } catch { return; }
   showFolder();
-  $('feeder-ortix').classList.remove('hidden');
+  $('feeder-ortix-open').classList.remove('hidden');
 }
 
 function sync() {
@@ -219,6 +235,14 @@ function renderSources() {
   if (!options.some(o => o.value === source)) source = 'all';
   select.value = source;
   $('feeder-remove').classList.toggle('hidden', !source.startsWith('sub:'));
+  // The top groups, one touch away.
+  const chips = [['all', t('feeder.all')], ...data.folders.filter(f => f.length === 1).map(f => [`folder:${JSON.stringify(f)}`, f[0]])];
+  $('feeder-groups').replaceChildren(...(chips.length > 1 ? chips : []).map(([value, label]) => {
+    const chip = el('button', { type: 'button', textContent: label });
+    chip.setAttribute('aria-pressed', String(source === value));
+    chip.addEventListener('click', () => { source = value; shown = PAGE; render(); });
+    return chip;
+  }));
 }
 
 function visibleItems() {
@@ -228,14 +252,51 @@ function visibleItems() {
     (filter === 'all' || (filter === 'saved' ? i.saved : !i.read || i.id === openId)));
 }
 
+// ── Pictures ─────────────────────────────────────────────────────────────────
+const shownUrls = new Map();
+
+/** Fill an <img> when it can; it goes away if there is nothing to show. */
+async function showPicture(img, id, n) {
+  const key = `${id}:${n}`;
+  if (!shownUrls.has(key)) {
+    const blob = await picture(userKey(), id, n);
+    if (!blob) { img.remove(); return; }
+    if (!shownUrls.has(key)) shownUrls.set(key, URL.createObjectURL(blob));
+  }
+  img.src = shownUrls.get(key);
+}
+
+// Only the cards near the screen ask for their picture.
+const nearby = window.IntersectionObserver && new IntersectionObserver((entries) => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting) continue;
+    nearby.unobserve(entry.target);
+    showPicture(entry.target, Number(entry.target.dataset.item), 0);
+  }
+}, { rootMargin: '300px' });
+
+function cardPicture(id) {
+  const img = el('img', { alt: '' });
+  img.dataset.item = id;
+  if (shownUrls.has(`${id}:0`)) img.src = shownUrls.get(`${id}:0`);
+  else if (nearby) nearby.observe(img);
+  else showPicture(img, id, 0);
+  return img;
+}
+
+const day = (stamp) => (stamp ? new Date(stamp).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+
 function renderList() {
   const items = visibleItems();
   const names = new Map(data.subs.map(s => [s.url, s.title]));
+  nearby?.disconnect();
   $('feeder-list').replaceChildren(...items.slice(0, shown).map(item => {
-    const when = item.publishedAt ? new Date(item.publishedAt).toLocaleDateString() : '';
-    const row = el('button', { type: 'button', className: `feeder-row${item.read ? ' read' : ''}` },
-      el('span', { className: 'feeder-row-title', textContent: `${item.saved ? '★ ' : ''}${item.title || item.link}` }),
-      el('span', { className: 'feeder-row-meta', textContent: [names.get(item.url), when].filter(Boolean).join(' · ') }));
+    const text = el('span', { className: 'f-text' },
+      el('span', { className: 'f-name', textContent: `${item.saved ? '★ ' : ''}${item.title || item.link}` }),
+      el('span', { className: 'f-preview', textContent: (item.content || '').slice(0, 200) }),
+      el('span', { className: 'f-meta', textContent: [day(item.publishedAt), names.get(item.url)].filter(Boolean).join(' · ') }));
+    const row = el('button', { type: 'button', className: `feeder-card${item.read ? ' read' : ''}` },
+      ...(item.images?.length ? [cardPicture(item.id)] : []), text);
     row.addEventListener('click', () => openArticle(item.id));
     return el('li', {}, row);
   }));
@@ -245,27 +306,53 @@ function renderList() {
   $('feeder-mark-all').classList.toggle('hidden', !items.some(i => !i.read));
 }
 
+let drawn = '';
+/** Paragraphs as plain text, each picture after the paragraph it followed in the feed. */
+function renderBody(item) {
+  const key = JSON.stringify([item.id, item.content, item.images, picturesOn()]);
+  if (key === drawn) return;
+  drawn = key;
+  const paragraphs = (item.content || '').split(/\n+/).filter(Boolean);
+  const places = item.images || [];
+  const at = (i) => places.map((place, n) => [place, n])
+    .filter(([place]) => (i < 0 ? place <= 0 : place === i || (i === paragraphs.length && place > i)))
+    .map(([, n]) => {
+      const img = el('img', { alt: '' });
+      showPicture(img, item.id, n);
+      return img;
+    });
+  $('article-body').replaceChildren(...at(-1),
+    ...paragraphs.flatMap((text, i) => [el('p', { textContent: text }), ...at(i + 1)]));
+}
+
+function toggle(button, on, label) {
+  button.setAttribute('aria-pressed', String(on));
+  button.title = label;
+  button.setAttribute('aria-label', label);
+}
+
 function renderArticle() {
   const item = data.items.find(i => i.id === openId);
   $('feeder-article').classList.toggle('hidden', !item);
   $('feeder-browse').classList.toggle('hidden', !!item);
+  $('feeder-bar').classList.toggle('hidden', !!item);
   if (!item) { openId = null; return; }
   $('article-title').textContent = item.title || item.link;
+  $('article-site').textContent = data.subs.find(s => s.url === item.url)?.title || '';
   $('article-meta').textContent = [
-    data.subs.find(s => s.url === item.url)?.title, item.author,
-    item.publishedAt ? new Date(item.publishedAt).toLocaleString() : '',
+    item.author, item.publishedAt ? new Date(item.publishedAt).toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'short' }) : '',
   ].filter(Boolean).join(' · ');
-  $('article-body').textContent = item.content;
+  renderBody(item);
   $('article-link').classList.toggle('hidden', !/^https?:\/\//i.test(item.link));
   $('article-link').href = /^https?:\/\//i.test(item.link) ? item.link : '#';
-  $('article-read').textContent = t(item.read ? 'feeder.mark_unread' : 'feeder.mark_read');
-  $('article-saved').textContent = t(item.saved ? 'feeder.unsave' : 'feeder.save');
+  toggle($('article-read'), item.read, t(item.read ? 'feeder.mark_unread' : 'feeder.mark_read'));
+  toggle($('article-saved'), item.saved, t(item.saved ? 'feeder.unsave' : 'feeder.save'));
 }
 
 function render() {
   renderSources();
   document.querySelectorAll('[data-filter]').forEach(b =>
-    b.classList.toggle('btn-primary', b.dataset.filter === filter));
+    b.setAttribute('aria-pressed', String(b.dataset.filter === filter)));
   renderList();
   renderArticle();
   renderLauncherGroups();
@@ -287,6 +374,7 @@ function showImport(on) {
   openId = null;
   renderArticle();
   $('feeder-browse').classList.toggle('hidden', on);
+  window.scrollTo(0, 0);
   if (!on) { opmlText = ''; $('import-tree').replaceChildren(); $('import-file').value = ''; }
 }
 
@@ -367,8 +455,17 @@ async function start() {
   $('feeder-refresh').addEventListener('click', refresh);
   $('feeder-source').addEventListener('change', (e) => { source = e.target.value; shown = PAGE; render(); });
   document.querySelectorAll('[data-filter]').forEach(b => b.addEventListener('click', () => {
-    filter = b.dataset.filter; shown = PAGE; render();
+    // Touching the chosen one again shows everything.
+    filter = filter === b.dataset.filter ? 'all' : b.dataset.filter; shown = PAGE; render();
   }));
+  $('feeder-menu').addEventListener('click', (e) => {
+    if (e.target.closest('button')) $('feeder-menu').open = false;
+  });
+  document.addEventListener('click', (e) => { if (!$('feeder-menu').contains(e.target)) $('feeder-menu').open = false; });
+  $('feeder-add-open').addEventListener('click', () => { $('feeder-add').classList.toggle('hidden'); $('add-url').focus(); });
+  $('feeder-ortix-open').addEventListener('click', () => { $('feeder-ortix').classList.toggle('hidden'); window.scrollTo(0, 0); });
+  $('feeder-pictures').checked = picturesOn();
+  $('feeder-pictures').addEventListener('change', (e) => { setPictures(e.target.checked); render(); });
   $('feeder-more').addEventListener('click', () => { shown += PAGE; renderList(); });
   $('feeder-mark-all').addEventListener('click', async () => {
     const ids = visibleItems().filter(i => !i.read).map(i => i.id);
@@ -404,6 +501,7 @@ async function start() {
         method: 'POST', body: JSON.stringify({ url: $('add-url').value, group: $('add-group').value }),
       });
       e.target.reset();
+      e.target.classList.add('hidden');
       await refresh();
     } catch (err) { setStatus(err.message); }
   });

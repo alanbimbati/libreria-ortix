@@ -910,6 +910,10 @@
   "error.invalid_lang_code": "O código do idioma deve ter 2-3 letras (ex. \"en\", \"zh\").",
   "error.dict_name_conflict": "Já existe um dicionário com esse nome para esse par de idiomas.",
     "sidebar.feeder":  "Feeder",
+    "feeder.menu":  "More actions",
+    "feeder.images":  "Pictures",
+    "feeder.ortix":  "Folder and Launcher",
+    "feeder.add_feed":  "Add feed",
     "feeder.library":  "Library",
     "feeder.refresh":  "Refresh",
     "feeder.refreshing":  "Refreshing…",
@@ -948,6 +952,6 @@
     "feeder.folder_private":  "{n} feeds com endereço privado ficam fora da pasta.",
     "feeder.folder_error":  "Não é possível ler a pasta: escolha-a novamente.",
     "feeder.launcher_show":  "Mostrar no Launcher",
-    "feeder.launcher_help":  "O Ortix Launcher vê apenas títulos, estado e grupo dos grupos marcados aqui.",
+    "feeder.launcher_help":  "Ortix Launcher sees title, site, date, first words and a small picture, for the groups chosen here.",
     "feeder.no_group":  "Sem grupo"
 }

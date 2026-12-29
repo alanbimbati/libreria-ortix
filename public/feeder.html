@@ -18,85 +18,119 @@
   <link rel="stylesheet" href="/css/main.css" />
   <style>
     body { background: var(--color-bg); color: var(--color-text); }
-    .feeder { max-width: 760px; margin: 0 auto; padding: calc(var(--sat, 0px) + 12px) 12px calc(var(--sab, 0px) + 24px); }
-    .feeder-bar { display: flex; flex-wrap: wrap; align-items: center; margin: 0 -4px 8px; }
-    .feeder-bar > * { margin: 4px; }
-    .feeder-bar h1 { flex: 1; font-size: 1.3rem; }
-    .feeder-bar select, .feeder-bar input { flex: 1; min-width: 9rem; }
-    #feeder-status { color: var(--color-text-muted); min-height: 1.4em; }
-    #feeder-list { list-style: none; }
-    .feeder-row { display: block; width: 100%; text-align: left; background: none; color: inherit;
-      border: 0; border-bottom: 1px solid var(--color-border); padding: 10px 2px; font: inherit; cursor: pointer; }
-    .feeder-row-title { display: block; font-weight: 600; overflow-wrap: anywhere; }
-    .feeder-row.read .feeder-row-title { font-weight: 400; color: var(--color-text-muted); }
-    .feeder-row-meta { display: block; font-size: .8rem; color: var(--color-text-muted); }
-    #article-body { white-space: pre-wrap; line-height: 1.6; overflow-wrap: anywhere; margin: 12px 0; }
-    #article-meta { color: var(--color-text-muted); font-size: .85rem; }
+    :root { --f-link: #8fd86e; }
+    @media (prefers-color-scheme: light) { :root:not([data-lib-theme]) { --f-link: var(--color-accent); } }
+    :root[data-lib-theme="day"], :root[data-lib-theme="eink"] { --f-link: var(--color-accent); }
+    .feeder { max-width: 720px; margin: 0 auto; padding: var(--sat, 0px) 16px calc(var(--sab, 0px) + 96px); }
+    .f-bar { display: flex; align-items: center; justify-content: flex-end; margin: 0 -10px; min-height: 60px; position: sticky; top: 0; z-index: 5; background: var(--color-bg); padding-top: var(--sat, 0px); }
+    .f-bar .f-first { margin-right: auto; }
+    .f-icon { width: 48px; height: 48px; display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: 24px; color: inherit; cursor: pointer; padding: 0; }
+    .f-icon svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .f-icon[aria-pressed="true"] { color: var(--f-link); }
+    .f-icon[aria-pressed="true"] svg.f-fill { fill: currentColor; }
+    .f-menu { position: relative; }
+    .f-menu summary { list-style: none; }
+    .f-menu summary::-webkit-details-marker { display: none; }
+    .f-sheet { position: absolute; right: 8px; top: 48px; width: 260px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 16px; padding: 8px 0; box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+    .f-sheet button, .f-sheet label { display: flex; align-items: center; width: 100%; min-height: 48px; padding: 0 16px; background: none; border: 0; color: inherit; font: inherit; font-size: 1.05rem; text-align: left; cursor: pointer; }
+    .f-sheet label input { margin-left: auto; width: 20px; height: 20px; }
+    .f-title { width: 100%; background: transparent; color: inherit; border: 0; font: inherit; font-size: 2rem; padding: 8px 0 4px; margin: 0 0 4px -4px; text-overflow: ellipsis; }
+    .f-title option { background: var(--color-surface); font-size: 1rem; }
+    #feeder-groups { display: flex; overflow-x: auto; margin: 0 -16px; padding: 4px 16px 12px; scrollbar-width: none; }
+    #feeder-groups button { flex: none; min-height: 40px; margin-right: 8px; padding: 0 18px; border-radius: 20px; border: 1px solid var(--color-border); background: none; color: inherit; font: inherit; font-size: 1rem; }
+    #feeder-groups button[aria-pressed="true"] { background: var(--color-accent); border-color: var(--color-accent); color: #fff; }
+    #feeder-status { color: var(--color-text-muted); font-size: .9rem; }
+    #feeder-status:empty { display: none; }
+    #feeder-list { list-style: none; padding: 0; }
+    #feeder-list li { margin-bottom: 16px; }
+    .feeder-card { display: block; width: 100%; text-align: left; background: var(--color-surface); color: inherit; border: 0; border-radius: 16px; overflow: hidden; padding: 0; font: inherit; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+    .feeder-card img { display: block; width: 100%; height: 0; padding-bottom: 52%; object-fit: cover; background: var(--color-surface2); }
+    .feeder-card img[src] { height: auto; padding: 0; aspect-ratio: 16 / 9; }
+    .f-text { display: block; padding: 14px 14px 16px; overflow-wrap: anywhere; }
+    .f-name { display: block; font-size: 1.2rem; font-weight: 700; line-height: 1.35; }
+    .f-preview { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 6px; font-size: 1rem; line-height: 1.45; color: var(--color-text-muted); }
+    .f-meta { display: block; margin-top: 8px; font-size: .9rem; color: var(--color-text-muted); }
+    .feeder-card.read { box-shadow: none; }
+    .feeder-card.read .f-name { font-weight: 400; color: var(--color-text-muted); }
+    .feeder-card.read img { opacity: .6; }
+    .f-fab { position: fixed; right: 20px; bottom: calc(var(--sab, 0px) + 20px); width: 60px; height: 60px; border-radius: 18px; background: var(--color-accent); color: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+    #article-title { font-size: 2rem; font-weight: 400; line-height: 1.25; margin: 8px 0 12px; overflow-wrap: anywhere; }
+    #article-site { color: var(--f-link); font-size: 1.05rem; font-weight: 600; }
+    #article-meta { color: var(--color-text-muted); font-size: 1rem; line-height: 1.5; margin: 4px 0 8px; }
+    #article-body { font-size: 1.15rem; line-height: 1.65; overflow-wrap: anywhere; }
+    #article-body p { margin: 16px 0; white-space: pre-wrap; }
+    #article-body img { display: block; max-width: 100%; height: auto; margin: 20px auto; border-radius: 8px; }
+    .feeder-form { display: flex; flex-wrap: wrap; margin: 0 -4px 16px; }
+    .feeder-form > * { margin: 4px; }
+    .feeder-form input { flex: 1; min-width: 9rem; }
     .import-list { list-style: none; padding-left: 1.2rem; }
-    .import-label { display: block; padding: 6px 0; overflow-wrap: anywhere; }
+    .import-label { display: block; padding: 10px 0; overflow-wrap: anywhere; }
     .import-group { font-weight: 600; }
-    #feeder-ortix { margin-bottom: 8px; }
-    #feeder-ortix p { color: var(--color-text-muted); font-size: .85rem; margin: 6px 0; }
+    #feeder-ortix { margin-bottom: 16px; padding: 12px 14px; border-radius: 16px; background: var(--color-surface); }
+    #feeder-ortix p { color: var(--color-text-muted); font-size: .9rem; margin: 6px 0; }
   </style>
 </head>
 <body>
   <main class="feeder">
-    <div class="feeder-bar">
-      <a href="/" class="btn btn-secondary btn-sm" data-i18n="feeder.library">Libreria</a>
-      <h1>Feeder</h1>
-      <button type="button" id="feeder-refresh" class="btn btn-secondary btn-sm" data-i18n="feeder.refresh">Aggiorna</button>
-      <button type="button" id="feeder-import-open" class="btn btn-secondary btn-sm" data-i18n="feeder.import">Importa OPML</button>
-    </div>
-    <p id="feeder-status" role="status"></p>
+    <header class="f-bar" id="feeder-bar">
+      <a href="/" class="f-icon f-first" data-i18n-title="feeder.library" title="Libreria"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></a>
+      <button type="button" class="f-icon" data-filter="unread" data-i18n-title="feeder.unread" title="Da leggere"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12c2.5-4.700 6-7 10-7s7.500 2.300 10 7c-2.500 4.700-6 7-10 7s-7.500-2.300-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+      <button type="button" class="f-icon" data-filter="saved" data-i18n-title="feeder.saved" title="Salvati"><svg viewBox="0 0 24 24" aria-hidden="true" class="f-fill"><path d="M6 3h12v18l-6-4.500L6 21Z"/></svg></button>
+      <button type="button" class="f-icon" id="feeder-refresh" data-i18n-title="feeder.refresh" title="Aggiorna"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.500-4.500M4 4v4h4M4 13a8 8 0 0 0 14.500 4.500M20 20v-4h-4"/></svg></button>
+      <details class="f-menu" id="feeder-menu">
+        <summary class="f-icon" data-i18n-title="feeder.menu" title="Altri comandi"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.500"/><circle cx="12" cy="12" r="1.500"/><circle cx="12" cy="19" r="1.500"/></svg></summary>
+        <div class="f-sheet">
+          <button type="button" id="feeder-add-open" data-i18n="feeder.add_feed">Aggiungi feed</button>
+          <button type="button" id="feeder-import-open" data-i18n="feeder.import">Importa OPML</button>
+          <button type="button" id="feeder-ortix-open" class="hidden" data-i18n="feeder.ortix">Cartella e Launcher</button>
+          <label><span data-i18n="feeder.images">Immagini</span><input type="checkbox" id="feeder-pictures" /></label>
+          <button type="button" id="feeder-remove" class="hidden" data-i18n="feeder.remove">Rimuovi feed</button>
+        </div>
+      </details>
+    </header>
 
-    <details id="feeder-ortix" class="hidden">
-      <summary>Ortix</summary>
+    <section id="feeder-ortix" class="hidden">
       <p id="ortix-folder" role="status"></p>
-      <button type="button" id="ortix-choose" class="btn btn-secondary btn-sm" data-i18n="feeder.folder_choose">Scegli cartella</button>
+      <button type="button" id="ortix-choose" class="btn btn-secondary" data-i18n="feeder.folder_choose">Scegli cartella</button>
       <label class="import-label"><input type="checkbox" id="ortix-launcher" /> <span data-i18n="feeder.launcher_show">Mostra nel Launcher</span></label>
-      <p data-i18n="feeder.launcher_help">Ortix Launcher vede solo titoli, stato e gruppo, per i gruppi scelti qui.</p>
+      <p data-i18n="feeder.launcher_help">Ortix Launcher vede titolo, sito, data, prime parole e immagine ridotta, per i gruppi scelti qui.</p>
       <ul id="ortix-groups" class="import-list hidden"></ul>
-    </details>
+    </section>
 
     <section id="feeder-import" class="hidden">
       <p data-i18n="feeder.import_help">Scegli un file OPML: prima di importare vedi gruppi e feed.</p>
       <input type="file" id="import-file" />
       <div id="import-tree"></div>
-      <div class="feeder-bar">
+      <div class="feeder-form">
         <button type="button" id="import-confirm" class="btn btn-primary" data-i18n="feeder.import_selected">Importa selezionati</button>
         <button type="button" id="import-cancel" class="btn btn-secondary" data-i18n="common.cancel">Annulla</button>
       </div>
     </section>
 
     <section id="feeder-browse">
-      <div class="feeder-bar">
-        <select id="feeder-source" aria-label="Feed"></select>
-        <button type="button" id="feeder-remove" class="btn btn-danger btn-sm hidden" data-i18n="feeder.remove">Rimuovi feed</button>
-      </div>
-      <div class="feeder-bar">
-        <button type="button" class="btn btn-secondary btn-sm" data-filter="unread" data-i18n="feeder.unread">Da leggere</button>
-        <button type="button" class="btn btn-secondary btn-sm" data-filter="all" data-i18n="feeder.all">Tutti</button>
-        <button type="button" class="btn btn-secondary btn-sm" data-filter="saved" data-i18n="feeder.saved">Salvati</button>
-        <button type="button" id="feeder-mark-all" class="btn btn-secondary btn-sm hidden" data-i18n="feeder.mark_all">Segna tutti letti</button>
-      </div>
+      <select id="feeder-source" class="f-title" aria-label="Feed"></select>
+      <nav id="feeder-groups"></nav>
+      <p id="feeder-status" role="status"></p>
+      <form id="feeder-add" class="feeder-form hidden">
+        <input type="url" id="add-url" required placeholder="https://…" aria-label="URL" />
+        <input type="text" id="add-group" data-i18n-placeholder="feeder.group" aria-label="Gruppo" />
+        <button type="submit" class="btn btn-primary" data-i18n="feeder.add">Aggiungi feed</button>
+      </form>
       <ul id="feeder-list"></ul>
       <p id="feeder-empty" class="hidden"></p>
       <button type="button" id="feeder-more" class="btn btn-secondary hidden" data-i18n="feeder.more">Mostra altri</button>
-      <form id="feeder-add" class="feeder-bar">
-        <input type="url" id="add-url" required placeholder="https://…" aria-label="URL" />
-        <input type="text" id="add-group" data-i18n-placeholder="feeder.group" aria-label="Gruppo" />
-        <button type="submit" class="btn btn-secondary btn-sm" data-i18n="feeder.add">Aggiungi feed</button>
-      </form>
+      <button type="button" id="feeder-mark-all" class="f-icon f-fab hidden" data-i18n-title="feeder.mark_all" title="Segna tutti letti"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 13l5 5L17 8M12 17l1 1L23 8"/></svg></button>
     </section>
 
     <article id="feeder-article" class="hidden">
-      <div class="feeder-bar">
-        <button type="button" id="article-back" class="btn btn-secondary btn-sm" data-i18n="feeder.back">Indietro</button>
-        <button type="button" id="article-read" class="btn btn-secondary btn-sm"></button>
-        <button type="button" id="article-saved" class="btn btn-secondary btn-sm"></button>
-        <a id="article-link" class="btn btn-secondary btn-sm" target="_blank" rel="noopener noreferrer" data-i18n="feeder.original">Originale</a>
+      <div class="f-bar">
+        <button type="button" id="article-back" class="f-icon f-first" data-i18n-title="feeder.back" title="Indietro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button>
+        <button type="button" id="article-read" class="f-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg></button>
+        <button type="button" id="article-saved" class="f-icon"><svg viewBox="0 0 24 24" aria-hidden="true" class="f-fill"><path d="M6 3h12v18l-6-4.500L6 21Z"/></svg></button>
+        <a id="article-link" class="f-icon" target="_blank" rel="noopener noreferrer" data-i18n-title="feeder.original" title="Originale"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg></a>
       </div>
       <h2 id="article-title"></h2>
+      <p id="article-site"></p>
       <p id="article-meta"></p>
       <div id="article-body"></div>
     </article>

@@ -250,17 +250,21 @@ test('no key, password, session or private address reaches the folder', async ()
   }
 });
 
-test('Ortix Launcher gets only titles, state and group of the chosen groups', async () => {
+test('Ortix Launcher gets only what its panel shows, for the chosen groups', async () => {
   const snapshot = await A.sync();
   assert.deepEqual(web.launcherList(snapshot, { enabled: false, groups: ['["Notizie"]'] }), { enabled: false, groups: [], articles: [] });
   const list = web.launcherList(snapshot, { enabled: true, groups: [web.groupKey(['Notizie'])] });
   assert.ok(list.articles.length > 0);
   assert.deepEqual(list.groups, [['Notizie']]);
   for (const a of list.articles) {
-    assert.deepEqual(Object.keys(a).sort(), ['group', 'id', 'published', 'read', 'saved', 'title']);
+    assert.deepEqual(Object.keys(a).sort(), ['group', 'id', 'image', 'preview', 'published', 'read', 'saved', 'site', 'title']);
+    assert.ok(a.preview.length <= 200 && !a.preview.includes('\n') && a.site);
     assert.equal(a.group[0], 'Notizie');
-    assert.ok(!a.read || a.saved);
   }
+  // Unread and saved take the room first; the order stays by date.
+  const read = { ...snapshot, items: snapshot.items.map((i, n) => ({ ...i, read: n > 0, saved: false })) };
+  const two = web.launcherList(read, { enabled: true, groups: [web.groupKey(['Notizie'])] }, 2);
+  assert.equal(two.articles.length, 2);
   const loose = web.launcherList(snapshot, { enabled: true, groups: [web.groupKey([])] });
   assert.ok(loose.articles.length && loose.articles.every(a => a.group.length === 0));
 });

@@ -65,26 +65,29 @@ export async function folderDocument(api) {
 export const groupKey = (path) => JSON.stringify(path);
 const within = (folder, path) => path.every((name, i) => folder[i] === name);
 
+const oneLine = (text, max) => String(text || '').replace(/\s+/g, ' ').trim().slice(0, max);
+
 /**
- * The only data Ortix Launcher gets: identifier, title, state and group of the unread and saved
- * articles of the chosen groups. No address, feed name or text. A group includes its
- * sub-groups; the empty path is the feeds outside any group.
+ * The only data Ortix Launcher gets, for the articles of the chosen groups: identifier, title,
+ * feed name, date, the first words, state, group and whether there is a picture. No address and
+ * no full text. A group includes its sub-groups; the empty path is the feeds outside any group.
+ * Unread and saved come first in the room there is, then the latest already read.
  */
 export function launcherList(snapshot, choice, max = LAUNCHER_MAX) {
   if (!choice?.enabled) return { enabled: false, groups: [], articles: [] };
   const chosen = (choice.groups || []).map(k => JSON.parse(k));
   const wanted = (folder) => chosen.some(p => (p.length ? within(folder, p) : !folder.length));
-  const groups = new Map();
+  const feeds = new Map();
   for (const sub of snapshot.subs) {
-    if (wanted(sub.folder) && !groups.has(sub.url)) groups.set(sub.url, sub.folder);
+    if (wanted(sub.folder) && !feeds.has(sub.url)) feeds.set(sub.url, sub);
   }
-  const articles = snapshot.items
-    .filter(i => groups.has(i.url) && (!i.read || i.saved))
-    .slice(0, max)
-    .map(i => ({
-      id: i.id, title: (i.title || '').slice(0, 300), group: groups.get(i.url),
-      read: !!i.read, saved: !!i.saved, published: i.publishedAt || 0,
-    }));
+  const mine = snapshot.items.filter(i => feeds.has(i.url));
+  const keep = new Set([...mine.filter(i => !i.read || i.saved), ...mine.filter(i => i.read && !i.saved)].slice(0, max));
+  const articles = mine.filter(i => keep.has(i)).map(i => ({
+    id: i.id, title: (i.title || '').slice(0, 300), group: feeds.get(i.url).folder,
+    read: !!i.read, saved: !!i.saved, published: i.publishedAt || 0,
+    site: oneLine(feeds.get(i.url).title, 120), preview: oneLine(i.content, 200), image: !!i.images?.length,
+  }));
   const there = (p) => (p.length ? snapshot.folders.some(f => within(f, p) && f.length === p.length)
     : snapshot.subs.some(s => !s.folder.length));
   return { enabled: true, groups: chosen.filter(there), articles };

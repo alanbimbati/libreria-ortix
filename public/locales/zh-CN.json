@@ -910,6 +910,10 @@
   "error.invalid_lang_code": "语言代码必须为 2-3 个字母（例如 \"en\"、\"zh\"）。",
   "error.dict_name_conflict": "该语言对已存在同名词典。",
     "sidebar.feeder":  "Feeder",
+    "feeder.menu":  "More actions",
+    "feeder.images":  "Pictures",
+    "feeder.ortix":  "Folder and Launcher",
+    "feeder.add_feed":  "Add feed",
     "feeder.library":  "Library",
     "feeder.refresh":  "Refresh",
     "feeder.refreshing":  "Refreshing…",
@@ -948,6 +952,6 @@
     "feeder.folder_private":  "{n} 个地址含私密信息的订阅源不会写入文件夹。",
     "feeder.folder_error":  "无法读取文件夹：请重新选择。",
     "feeder.launcher_show":  "在 Launcher 中显示",
-    "feeder.launcher_help":  "Ortix Launcher 只能看到此处所选分组的标题、状态和分组。",
+    "feeder.launcher_help":  "Ortix Launcher sees title, site, date, first words and a small picture, for the groups chosen here.",
     "feeder.no_group":  "未分组"
 }

@@ -910,6 +910,10 @@
   "error.invalid_lang_code": "Jezikovna koda mora imeti 2-3 črke (npr. \"en\", \"zh\").",
   "error.dict_name_conflict": "Slovar s tem imenom za ta jezikovni par že obstaja.",
     "sidebar.feeder":  "Feeder",
+    "feeder.menu":  "More actions",
+    "feeder.images":  "Pictures",
+    "feeder.ortix":  "Folder and Launcher",
+    "feeder.add_feed":  "Add feed",
     "feeder.library":  "Library",
     "feeder.refresh":  "Refresh",
     "feeder.refreshing":  "Refreshing…",
@@ -948,6 +952,6 @@
     "feeder.folder_private":  "{n} virov z zasebnim naslovom ostane zunaj mape.",
     "feeder.folder_error":  "Mape ni mogoče prebrati: izberite jo znova.",
     "feeder.launcher_show":  "Pokaži v Launcherju",
-    "feeder.launcher_help":  "Ortix Launcher vidi le naslove, stanje in skupino za tukaj izbrane skupine.",
+    "feeder.launcher_help":  "Ortix Launcher sees title, site, date, first words and a small picture, for the groups chosen here.",
     "feeder.no_group":  "Brez skupine"
 }
