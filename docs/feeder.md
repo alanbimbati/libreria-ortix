@@ -13,7 +13,10 @@
 
 ## Contenuti non fidati
 - XML: niente `DOCTYPE` o entità nell'OPML, niente entità nei feed, limiti di dimensione e profondità.
-- Articoli ridotti a **testo semplice**: niente HTML, script, immagini o tracciatori.
+- Articoli ridotti a **testo semplice**: niente HTML o script. Delle immagini si tengono solo gli
+  indirizzi (al massimo 8 per articolo, senza i tracciatori da un pixel): le scarica il server quando
+  un dispositivo le mostra, con le regole sugli indirizzi dei feed, fino a 4 MB, solo JPEG, PNG, GIF
+  e WebP. I dispositivi non contattano mai i siti dei feed e tengono copie ridotte entro 40 MB.
 - Indirizzi: solo http/https; il server rifiuta se stesso e la rete di casa, anche dopo DNS e rinvii.
   Per feed in casa: `FEEDER_ALLOW_PRIVATE=1` nella configurazione del server.
 - Gli indirizzi (che a volte contengono una chiave) non finiscono nei registri. Stanno in chiaro nel
@@ -27,7 +30,7 @@
 - Il server usa `dist/` se c'è: dopo una modifica a `public/` rifare `npm run build`.
 - Scarica solo quando si apre il Feeder o si preme «Aggiorna»: non c'è un giro in sottofondo.
 - Senza rete si leggono gli articoli presi all'ultima apertura; il testo è quello del feed, non la pagina intera.
-- Niente immagini, podcast, ricerca, notifiche o esportazione OPML. Niente utente e password nell'indirizzo.
+- Niente podcast, ricerca, notifiche o esportazione OPML. Niente utente e password nell'indirizzo.
 - Rimuovere o aggiungere un feed richiede la rete. Un gruppo vuoto non si può togliere.
 - Uscendo dall'account la copia offline resta sul dispositivo, separata per utente (come i libri scaricati).
 - Con un proxy di rete in mezzo (`HTTP_PROXY`) i download non lo usano.
@@ -72,7 +75,9 @@ prova passano di qui). La scelta è per account e il login web resta com'è.
 Nella sezione **Ortix**: «Mostra nel Launcher» (spento all'inizio) e i gruppi da mostrare.
 
 - L'app tiene in un file privato i gruppi scelti e fino a 50 articoli da leggere o salvati: identificatore,
-  titolo, gruppo, stato, data. Niente indirizzi, nomi dei feed o testo.
+  titolo, gruppo, stato, data, nome del sito, prime 200 lettere e un'immagine ridotta (al massimo 50
+  articoli e 100 KB l'una). Niente indirizzi o testo completo. Prima i non letti e i salvati, poi gli
+  ultimi già letti.
 - `content://dev.ortix.libreria.feeder/v1/gruppi` e `/v1/articoli`, sola lettura; l'extra `attivo` del
   cursore dice se l'elenco è acceso.
 - Risponde solo a `it.ortix.launcher` firmato con il suo certificato (le build di prova anche a
