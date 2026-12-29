@@ -1,4 +1,6 @@
 {
+  "settings.tab_advanced": "Advanced",
+  "settings.tab_profile": "Profile",
   "common.cancel": "Annuler",
   "common.save": "Enregistrer",
   "common.confirm": "Confirmer",

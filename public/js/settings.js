@@ -16,6 +16,9 @@ let _editingServerId = null;
 export function activateSettingsTab(name) {
   document.querySelectorAll('.settings-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.settings-tab-panel').forEach(p => { p.hidden = p.dataset.tabPanel !== name; });
+  const advanced = name !== 'general' && name !== 'kosync';
+  document.getElementById('settings-subtabs').hidden = !advanced;
+  document.getElementById('settings-tab-advanced').classList.toggle('active', advanced);
 }
 
 document.querySelectorAll('.settings-tab').forEach(tabBtn => {

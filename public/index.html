@@ -232,6 +232,11 @@
       <div class="settings-tabs" role="tablist">
         <button class="settings-tab active" data-tab="general" data-i18n="settings.tab_general">Splošno</button>
         <button class="settings-tab" data-tab="kosync" data-i18n="settings.tab_kosync">KOReader Sync</button>
+        <button class="settings-tab" data-tab="advanced" id="settings-tab-advanced" data-i18n="settings.tab_advanced">Advanced</button>
+      </div>
+      <!-- Rare, technical or risky: shown under «Advanced» (ORTIX-103) -->
+      <div class="settings-tabs" id="settings-subtabs" role="tablist" hidden>
+        <button class="settings-tab" data-tab="advanced" data-i18n="settings.tab_profile">Profile</button>
         <button class="settings-tab" data-tab="bookorbit" data-i18n="settings.tab_bookorbit">BookOrbit</button>
         <button class="settings-tab" data-tab="opds" data-i18n="settings.tab_opds">OPDS</button>
         <button class="settings-tab" data-tab="dict" data-i18n="settings.tab_dict">Slovarji</button>
@@ -263,8 +268,12 @@
           </label>
         </div>
 
-        <hr class="section-divider" style="margin-top:1.25rem">
+      </div>
+      </div>
 
+      <!-- Advanced: reading thresholds, e-mail, password -->
+      <div class="settings-tab-panel" data-tab-panel="advanced" hidden>
+      <div class="settings-card">
         <div style="font-size:.875rem;font-weight:600;margin-bottom:.25rem" data-i18n="settings.progress_thresholds_title">Auto-status thresholds</div>
         <div class="settings-hint" style="margin-bottom:.75rem" data-i18n="settings.progress_thresholds_hint">Controls when a book's status automatically switches, based on your reading progress in it.</div>
         <div class="form-group">
