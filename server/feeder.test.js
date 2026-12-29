@@ -10,7 +10,18 @@ const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const { parseOpml, parseFeed, htmlToText } = require('./utils/feederXml');
-const { fetchFeed, isPublicAddress } = require('./utils/feederFetch');
+const { fetchFeed, fetchImage, isPublicAddress } = require('./utils/feederFetch');
+const { acceptedType } = require('./utils/feederImages');
+
+// A 4x4 PNG header: enough for the type and size checks, which is all the server does.
+const PNG = Buffer.alloc(40);
+PNG.write('\x89PNG\r\n\x1a\n', 0, 'latin1');
+PNG.writeUInt32BE(400, 16);
+PNG.writeUInt32BE(300, 20);
+const SVG = '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>';
+const photos = () => `<?xml version="1.0"?><rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel><title>Foto</title>
+<item><guid>f1</guid><title>Con foto</title><media:content url="${siteUrl}/foto/a.png" medium="image"/>
+<description><![CDATA[<p>uno</p><img src="/foto/b.svg"><p>due</p>]]></description></item></channel></rss>`;
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'libreria-feeder-'));
 let child, base, site, siteUrl, token, otherToken, log = '';
@@ -82,7 +93,10 @@ before(async () => {
     const name = req.url.split('?')[0].slice(1).replace('.xml', '');
     if (name === 'rotto') { res.statusCode = 500; return res.end(); }
     if (name === 'giro') { res.writeHead(302, { Location: '/giro' }); return res.end(); }
+    if (name === 'foto/a.png') return res.end(PNG);
+    if (name === 'foto/b.svg') { res.setHeader('Content-Type', 'image/png'); return res.end(SVG); }
     res.setHeader('Content-Type', 'application/rss+xml');
+    if (name === 'foto') return res.end(photos());
     res.end(rss(name, name === 'alfa' ? entries : 2));
   });
   await new Promise(r => site.listen(0, '127.0.0.1', r));
@@ -258,4 +272,51 @@ test('removing a feed keeps its saved articles', async () => {
   assert.equal((await call(`/api/feeder/subscriptions/${alfa.id}`, { method: 'DELETE' })).status, 204);
   const left = (await call('/api/feeder/snapshot')).body.items.filter(i => i.url === alfa.url);
   assert.deepEqual(left.map(i => i.saved), [true]);
+});
+
+test('pictures are found wherever a feed puts them, without trackers or other schemes', () => {
+  const item = (inner) => parseFeed(`<rss version="2.0"><channel><title>f</title><item><guid>1</guid><title>t</title>
+    <link>http://es.invalid/n/1</link>${inner}</item></channel></rss>`, 'http://es.invalid/feed').items[0];
+  const lead = [{ url: 'http://es.invalid/a.jpg', at: -1 }];
+  for (const inner of [
+    '<media:content url="/a.jpg" medium="image"/>',
+    '<media:group><media:content url="/a.jpg" type="image/jpeg"/></media:group>',
+    '<media:thumbnail url="/a.jpg"/>',
+    '<enclosure url="/a.jpg" type="image/jpeg" length="1"/>',
+    '<itunes:image href="/a.jpg"/>',
+  ]) assert.deepEqual(item(inner).images, lead, inner);
+  assert.deepEqual(item('<enclosure url="/a.mp3" type="audio/mpeg" length="1"/>').images, []);
+  const got = item(`<description><![CDATA[<p>uno</p><img data-src="/no.jpg" src="/b.jpg?x=1&amp;y=2"><p>due</p>
+    <img src="/p.gif" width="1" height="1"><img src="data:image/png;base64,AA"><img src="javascript:x()">
+    <script><img src="/s.jpg"></script><!-- <img src="/c.jpg"> --><img src='c.jpg'>]]></description>`);
+  assert.deepEqual(got.images, [{ url: 'http://es.invalid/b.jpg?x=1&y=2', at: 1 }, { url: 'http://es.invalid/n/c.jpg', at: 2 }]);
+  assert.equal(got.content, 'uno\n\ndue');
+  assert.equal(item('<description><![CDATA[' + '<img src="/a.jpg">'.repeat(3) + ']]></description>').images.length, 1);
+  assert.equal(acceptedType(PNG), 'image/png');
+  assert.equal(acceptedType(Buffer.from(SVG)), null);
+  const huge = Buffer.from(PNG);
+  huge.writeUInt32BE(100000, 16);
+  huge.writeUInt32BE(100000, 20);
+  assert.equal(acceptedType(huge), null);
+});
+
+test('a picture cannot be taken from this computer unless the server allows it', async () => {
+  await assert.rejects(fetchImage(`${siteUrl}/foto/a.png`), { code: 'EFEEDADDR' });
+});
+
+test('pictures are served only to their account, only if they are real images', async () => {
+  await post('/api/feeder/subscriptions', { url: `${siteUrl}/foto` });
+  await post('/api/feeder/refresh', {});
+  const snap = (await call('/api/feeder/snapshot')).body;
+  const item = snap.items.find(i => i.title === 'Con foto');
+  assert.deepEqual(item.images, [-1, 1]);
+  assert.ok(!JSON.stringify(item).includes('a.png'));
+  const get = (n, auth = token) => fetch(`${base}/api/feeder/items/${item.id}/images/${n}`,
+    { headers: auth ? { Authorization: `Bearer ${auth}` } : {} });
+  const good = await get(0);
+  assert.deepEqual([good.status, good.headers.get('content-type')], [200, 'image/png']);
+  assert.equal((await get(1)).status, 415);
+  assert.equal((await get(2)).status, 404);
+  assert.equal((await get(0, otherToken)).status, 404);
+  assert.equal((await get(0, null)).status, 401);
 });

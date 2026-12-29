@@ -10,6 +10,7 @@ const net = require('net');
 const zlib = require('zlib');
 
 const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const TIMEOUT_MS = 15000;
 const MAX_REDIRECTS = 5;
 
@@ -44,7 +45,7 @@ function guardedLookup(hostname, options, callback) {
   });
 }
 
-function request(url, headers) {
+function request(url, headers, max = MAX_BYTES) {
   return new Promise((resolve, reject) => {
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return reject(refused());
     if (url.username || url.password) return reject(new Error('credentials in the address are not supported'));
@@ -60,7 +61,7 @@ function request(url, headers) {
       let size = 0;
       res.on('data', (chunk) => {
         size += chunk.length;
-        if (size > MAX_BYTES) req.destroy(new Error('feed too large'));
+        if (size > max) req.destroy(new Error('too large'));
         else chunks.push(chunk);
       });
       res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
@@ -80,34 +81,49 @@ function decodeText(buffer, contentType) {
   }
 }
 
-/** Returns { notModified } or { text, etag, lastModified }. */
-async function fetchFeed(address, { etag, lastModified } = {}) {
+// Every redirect is checked like the first address.
+async function follow(address, headers, max) {
   let url = new URL(address);
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    const headers = {
-      'User-Agent': 'OrtixLibreria-Feeder',
-      Accept: 'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8',
-      'Accept-Encoding': 'gzip',
-    };
-    if (etag) headers['If-None-Match'] = etag;
-    if (lastModified) headers['If-Modified-Since'] = lastModified;
-    const res = await request(url, headers);
-    if (res.status === 304) return { notModified: true };
+    const res = await request(url, headers, max);
     if ([301, 302, 303, 307, 308].includes(res.status) && res.headers.location) {
       url = new URL(res.headers.location, url);
       continue;
     }
-    if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
-    const body = res.headers['content-encoding'] === 'gzip'
-      ? zlib.gunzipSync(res.body, { maxOutputLength: MAX_BYTES })
-      : res.body;
-    return {
-      text: decodeText(body, res.headers['content-type']),
-      etag: res.headers.etag || '',
-      lastModified: res.headers['last-modified'] || '',
-    };
+    return res;
   }
   throw new Error('too many redirects');
 }
 
-module.exports = { fetchFeed, isPublicAddress };
+/** Returns { notModified } or { text, etag, lastModified }. */
+async function fetchFeed(address, { etag, lastModified } = {}) {
+  const headers = {
+    'User-Agent': 'OrtixLibreria-Feeder',
+    Accept: 'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8',
+    'Accept-Encoding': 'gzip',
+  };
+  if (etag) headers['If-None-Match'] = etag;
+  if (lastModified) headers['If-Modified-Since'] = lastModified;
+  const res = await follow(address, headers);
+  if (res.status === 304) return { notModified: true };
+  if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
+  const body = res.headers['content-encoding'] === 'gzip'
+    ? zlib.gunzipSync(res.body, { maxOutputLength: MAX_BYTES })
+    : res.body;
+  return {
+    text: decodeText(body, res.headers['content-type']),
+    etag: res.headers.etag || '',
+    lastModified: res.headers['last-modified'] || '',
+  };
+}
+
+/** The bytes of a picture, under the same address rules. The caller checks what they are. */
+async function fetchImage(address) {
+  const res = await follow(address, {
+    'User-Agent': 'OrtixLibreria-Feeder', Accept: 'image/webp,image/jpeg,image/png,image/gif',
+  }, MAX_IMAGE_BYTES);
+  if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
+  return res.body;
+}
+
+module.exports = { fetchFeed, fetchImage, isPublicAddress };

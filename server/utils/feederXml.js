@@ -1,8 +1,10 @@
 'use strict';
 // OPML and RSS/Atom parsing. Everything here is untrusted input: size and count limits, no
 // custom XML entities, and article bodies are reduced to plain text (the client only ever
-// inserts them with textContent, so no remote markup, script, image or tracker survives).
+// inserts them with textContent, so no remote markup or script survives). Of the pictures only
+// the addresses are kept, for the server to download: see feederImages.js.
 const crypto = require('crypto');
+const { pictures } = require('./feederImages');
 const { XMLParser } = require('fast-xml-parser');
 
 const MAX_OPML_CHARS = 1024 * 1024;
@@ -33,7 +35,9 @@ function parser(extra = {}) {
 
 function httpUrl(value, baseUrl) {
   try {
-    const url = new URL(String(value || '').trim(), baseUrl);
+    const text = String(value || '').trim();
+    if (!text) return '';
+    const url = new URL(text, baseUrl);
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return '';
     return url.href.length <= 2048 ? url.href : '';
   } catch {
@@ -170,7 +174,9 @@ function parseFeed(xml, feedUrl) {
     const link = httpUrl(atom !== undefined ? atomLink(node.link) : textOf(node.link) || node['@_rdf:about'], feedUrl);
     const title = htmlToText(decodeEntities(textOf(node.title))).replace(/\n/g, ' ').slice(0, 500);
     const date = textOf(node.pubDate) || textOf(node.published) || textOf(node.updated) || textOf(node['dc:date']);
-    const content = htmlToText(rawBody(node['content:encoded'] ?? node.content ?? node.description ?? node.summary));
+    const html = rawBody(node['content:encoded'] ?? node.content ?? node.description ?? node.summary);
+    const content = htmlToText(html);
+    const images = pictures(node, html, { toText: htmlToText, toUrl: v => httpUrl(v, link || feedUrl), decode: decodeEntities });
     const stamp = Date.parse(date);
     const identity = textOf(node.guid) || textOf(node.id) || link || `${title}\n${date}`;
     if (!identity.trim()) continue;
@@ -181,6 +187,7 @@ function parseFeed(xml, feedUrl) {
       author: clip(textOf(node['dc:creator']) || textOf(node.author?.name) || textOf(node.author), 200),
       publishedAt: Number.isFinite(stamp) ? stamp : null,
       content,
+      images,
     });
   }
   return {

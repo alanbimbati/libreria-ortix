@@ -337,6 +337,9 @@ function initDb() {
 
   // ── Migrations (safe to run on every startup) ─────────────────────────────
   const migrations = [
+    // Feeder pictures: forget the validators once, or unchanged feeds would never be read again.
+    [`ALTER TABLE feeder_items ADD COLUMN images TEXT NOT NULL DEFAULT '[]'`, 'feeder_items.images',
+      `UPDATE feeder_feeds SET etag = '', last_modified = ''`],
     [`ALTER TABLE books          ADD COLUMN file_hash_md5            TEXT    DEFAULT ''`,  'books.file_hash_md5'],
     [`ALTER TABLE books          ADD COLUMN series_name              TEXT    DEFAULT ''`,  'books.series_name'],
     [`ALTER TABLE books          ADD COLUMN series_number            TEXT    DEFAULT ''`,  'books.series_number'],
@@ -431,9 +434,10 @@ function initDb() {
     // set locally" (leave BookOrbit's alone) — see the empty-status branch there.
     [`ALTER TABLE bookorbit_sync_state ADD COLUMN pushed_status TEXT DEFAULT NULL`, 'bookorbit_sync_state.pushed_status'],
   ];
-  for (const [sql, label] of migrations) {
+  for (const [sql, label, then] of migrations) {
     try {
       database.exec(sql);
+      if (then) database.exec(then);
       console.log(`[db] Migration: added ${label}`);
     } catch { /* column already exists — ignore */ }
   }

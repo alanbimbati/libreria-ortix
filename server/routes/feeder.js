@@ -8,7 +8,8 @@ const rateLimit = require('express-rate-limit');
 const { getDb } = require('../db');
 const { authenticateToken } = require('../middleware/auth');
 const { parseOpml, parseFeed, httpUrl, MAX_ENTRIES } = require('../utils/feederXml');
-const { fetchFeed } = require('../utils/feederFetch');
+const { fetchFeed, fetchImage } = require('../utils/feederFetch');
+const { acceptedType } = require('../utils/feederImages');
 const { exportShared, mergeShared, addSubscription, removeSubscription, MAX_SUBS } = require('../utils/feederShare');
 
 const router = express.Router();
@@ -22,6 +23,12 @@ const MIN_REFETCH_MS = 60 * 1000;
 const fetchLimiter = rateLimit({
   windowMs: 10 * 60 * 1000, max: 120, standardHeaders: true, legacyHeaders: false,
   keyGenerator: (req) => `feeder:${req.user.id}`,
+});
+
+// Pictures are downloaded only when a device shows them: nothing is fetched in advance.
+const imageLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000, max: 600, standardHeaders: true, legacyHeaders: false,
+  keyGenerator: (req) => `feeder-img:${req.user.id}`,
 });
 
 // The async function also catches what a handler throws straight away.
@@ -50,13 +57,17 @@ function snapshot(userId) {
   // Newest items, plus every saved one however old.
   const items = db.prepare(`
     SELECT id, feed_url AS url, title, link, author, published_at AS publishedAt, content,
-           is_read AS read, is_saved AS saved, read_at AS readAt, saved_at AS savedAt
+           is_read AS read, is_saved AS saved, read_at AS readAt, saved_at AS savedAt, images
     FROM feeder_items
     WHERE user_id = @userId AND (is_saved = 1 OR id IN (
       SELECT id FROM feeder_items WHERE user_id = @userId
       ORDER BY COALESCE(published_at, fetched_at) DESC, id DESC LIMIT @limit))
     ORDER BY COALESCE(published_at, fetched_at) DESC, id DESC
-  `).all({ userId, limit: SNAPSHOT_ITEMS }).map(r => ({ ...r, read: !!r.read, saved: !!r.saved }));
+  `).all({ userId, limit: SNAPSHOT_ITEMS }).map(r => ({
+    ...r, read: !!r.read, saved: !!r.saved,
+    // Devices get where each picture goes, never where it comes from.
+    images: JSON.parse(r.images).map(p => p.at),
+  }));
   return { folders, subs, items };
 }
 
@@ -79,6 +90,23 @@ function subscribe(userId, { folders, feeds }) {
 }
 
 router.get('/snapshot', wrap((req, res) => res.json(snapshot(req.user.id))));
+
+// Only the addresses a feed of this account declared: this is not a general purpose proxy.
+router.get('/items/:id/images/:n', imageLimiter, wrap(async (req, res) => {
+  const row = getDb().prepare('SELECT images FROM feeder_items WHERE id = ? AND user_id = ?')
+    .get(req.params.id, req.user.id);
+  const picture = row && JSON.parse(row.images)[Number(req.params.n)];
+  if (!picture) return res.status(404).json({ error: 'Not found' });
+  let body;
+  try {
+    body = await fetchImage(picture.url);
+  } catch {
+    return res.status(502).json({ error: 'feeder.error_image' });
+  }
+  const type = acceptedType(body);
+  if (!type) return res.status(415).json({ error: 'feeder.error_image' });
+  res.set({ 'Content-Type': type, 'Cache-Control': 'private, max-age=604800' }).send(body);
+}));
 
 router.post('/opml/preview', wrap((req, res) => {
   const parsed = parseOpml(req.body?.opml);
@@ -175,15 +203,16 @@ async function refreshOne(userId, url) {
     if (got.notModified) return remember.run({ ...row, now: Date.now() });
     const feed = parseFeed(got.text, url);
     const insert = db.prepare(`
-      INSERT INTO feeder_items (user_id, feed_url, guid, title, link, author, published_at, content, fetched_at)
-      VALUES (@userId, @url, @guid, @title, @link, @author, @publishedAt, @content, @now)
+      INSERT INTO feeder_items (user_id, feed_url, guid, title, link, author, published_at, content, images, fetched_at)
+      VALUES (@userId, @url, @guid, @title, @link, @author, @publishedAt, @content, @images, @now)
       ON CONFLICT(user_id, feed_url, guid) DO UPDATE SET
-        title = excluded.title, link = excluded.link, author = excluded.author, content = excluded.content`);
+        title = excluded.title, link = excluded.link, author = excluded.author, content = excluded.content,
+        images = excluded.images`);
     db.transaction(() => {
       // Unsubscribed while the download was running: keep nothing.
       if (!db.prepare('SELECT 1 FROM feeder_subs WHERE user_id = ? AND feed_url = ?').get(userId, url)) return;
       const now = Date.now();
-      for (const item of feed.items) insert.run({ userId, url, now, ...item });
+      for (const item of feed.items) insert.run({ userId, url, now, ...item, images: JSON.stringify(item.images) });
       db.prepare(`
         DELETE FROM feeder_items WHERE user_id = @userId AND feed_url = @url AND is_saved = 0
           AND fetched_at < @now AND id NOT IN (
