@@ -106,7 +106,11 @@ class FeederBridge(private val activity: AppCompatActivity, private val server: 
                 answer(request, JSONObject())
             }
             "publish" -> work(request) {
-                store.publish(message)
+                val missing = store.publish(request.account, message)
+                answer(request, JSONObject().put("missing", JSONArray(missing)))
+            }
+            "image" -> work(request) {
+                store.setPicture(request.account, message.optLong("article"), message.optString("data"))
                 answer(request, JSONObject())
             }
         }
