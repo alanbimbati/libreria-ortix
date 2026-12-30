@@ -187,6 +187,25 @@ test('changes made apart on both sides end the same everywhere, the later one wi
   }
 });
 
+test('with the server out of reach a saved mark still reaches the folder, and both are kept', async () => {
+  const mine = (await A.item('alfa 3')), theirs = (await B.item('gamma 2'));
+  const last = fs.readFileSync(A.own, 'utf8');
+  // A saves without the server; B saves another article meanwhile.
+  await A.change(mine.id, 'saved', true);
+  const snapshot = await A.store.get('snapshot');
+  const text = web.markDocument(last, snapshot, await A.store.get('pending'));
+  fs.writeFileSync(A.own, text);
+  // One entry per line, and nothing to write the second time.
+  assert.match(text, /\n\{"url":[^\n]*"guid":"alfa-3"[^\n]*"saved":true/);
+  assert.equal(web.markDocument(text, snapshot, await A.store.get('pending')), null);
+
+  await B.change(theirs.id, 'saved', true);
+  const onB = (await B.exchange()).snapshot;
+  for (const title of ['alfa 3', 'gamma 2']) assert.equal(onB.items.find(i => i.title === title).saved, true, title);
+  await A.exchange();
+  for (const title of ['alfa 3', 'gamma 2']) assert.equal((await A.item(title)).saved, true, title);
+});
+
 test('broken files, conflict copies and hostile values do no harm', async () => {
   const good = fs.readFileSync(A.own, 'utf8');
   const put = (name, text) => fs.writeFileSync(path.join(folder, name), text);
@@ -244,6 +263,9 @@ test('no key, password, session or private address reaches the folder', async ()
   for (const i of items.filter(i => i.title.startsWith('tre'))) await A.change(i.id, 'saved', true);
   const got = await A.exchange();
   assert.equal(got.privateFeeds >= 2, true);
+  // Nor can a device write one there by itself: those articles carry no key.
+  const hidden3 = (await A.store.get('snapshot')).items.filter(i => i.title.startsWith('tre'));
+  assert.ok(hidden3.length && hidden3.every(i => i.key === null));
   const shared = fs.readdirSync(folder).map(n => fs.readFileSync(path.join(folder, n), 'utf8')).join('');
   for (const secret of [...hidden, ...A.secrets, ...B.secrets, 'tre 1', 'Bearer']) {
     assert.equal(shared.includes(secret), false, secret);

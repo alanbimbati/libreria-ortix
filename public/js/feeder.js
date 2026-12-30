@@ -5,7 +5,7 @@ import { apiFetch, getToken } from './api.js';
 import { initI18n, t } from './i18n.js';
 import { syncStatusBarAppearance } from './ui.js';
 import { queueChange, applyPending, syncFeeder } from './feeder-state.js';
-import { appBridge, importFolder, folderDocument, launcherList, groupKey } from './feeder-shared.js';
+import { appBridge, importFolder, folderDocument, markDocument, nativeCopy, launcherList, groupKey } from './feeder-shared.js';
 import { picture, shrink, picturesOn, setPictures } from './feeder-images.js';
 
 const $ = (id) => document.getElementById(id);
@@ -73,10 +73,109 @@ async function shareFolder() {
     }
     const { text, privateFeeds } = await folderDocument(apiFetch);
     await ask('write', { text });
+    await store.set('document', text);
     showFolder(privateFeeds);
   } catch {
     $('ortix-folder').textContent = t('feeder.folder_error');
   }
+}
+
+// ── The app's own list and article, shown before this page is ready ──────────
+let wanted = 0;           // article open on the app's screen
+// An older app never answers the new requests: only ask one that says it has them.
+let nativeScreen = false;
+let lastKept = '';
+let keeping = Promise.resolve();
+
+/** Take over the marks made on the app's screen. */
+async function takeNative() {
+  if (!nativeScreen) return;
+  try {
+    const { changes = [], want = 0 } = await ask('changes');
+    wanted = want;
+    if (!changes.length) return;
+    let pending = (await store.get('pending')) || {};
+    for (const c of changes) {
+      if (c.field !== 'read' && c.field !== 'saved') continue;
+      pending = queueChange(pending, c.id, c.field, c.value, c.at, seenStamp(c.id, c.field));
+    }
+    await store.set('pending', pending);
+    data = applyPending(data, pending);
+    await ask('changes', { done: changes.map(c => c.seq) });
+  } catch { /* they stay in the app for the next time */ }
+}
+
+/** A colour as #rrggbb, whatever way the style sheet writes it. */
+function hex(variable) {
+  const paint = document.createElement('canvas').getContext('2d');
+  paint.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(variable).trim();
+  return paint.fillStyle;
+}
+
+function keepNative() {
+  if (!nativeScreen || !(data.subs.length || data.items.length)) return;
+  keeping = keeping.then(async () => {
+    const labels = Object.fromEntries(['all', 'all_feeds', 'manage', 'no_feeds', 'no_articles', 'mark_read',
+      'mark_unread', 'mark_all', 'save', 'unsave'].map(name => [name, t(`feeder.${name}`)]));
+    const theme = {
+      bg: hex('--color-bg'), surface: hex('--color-surface'), text: hex('--color-text'),
+      muted: hex('--color-text-muted'), accent: hex('--color-accent'), link: hex('--f-link'),
+    };
+    const copy = { ...nativeCopy(data, wanted), labels, theme, status: $('feeder-status').textContent };
+    const text = JSON.stringify(copy);
+    if (text === lastKept) return;
+    const { missing = [] } = await ask('keep', { data: copy });
+    lastKept = text;
+    for (const [id, n] of missing) {
+      const blob = await picture(userKey(), id, n);
+      if (blob) await ask('keepImage', { article: id, n, data: await asText(await shrink(blob, 720, 0.75)) });
+    }
+  }).catch(() => {});
+}
+
+/** With the server out of reach, the marks still waiting go into the folder at once. */
+async function markFolder() {
+  if (!ortix || !folderName) return;
+  try {
+    const pending = (await store.get('pending')) || {};
+    const snapshot = await store.get('snapshot');
+    if (!snapshot || !Object.keys(pending).length) return;
+    let last = await store.get('document');
+    if (!last) {
+      const { files, own } = await ask('read');
+      last = files.find(f => f.name === own)?.text;
+    }
+    const text = markDocument(last, snapshot, pending);
+    if (!text) return;
+    await ask('write', { text });
+    await store.set('document', text);
+  } catch {
+    $('ortix-folder').textContent = t('feeder.folder_error');
+  }
+}
+
+/** Whether the folder is shared, with whom, whether it is up to date, and conflicts. */
+async function showSyncthing() {
+  if (!nativeScreen) return;
+  let state;
+  try { state = await ask('syncthing'); } catch { return; }
+  const lines = [];
+  if (!state.available) {
+    lines.push(t('feeder.sync_no_ortix'));
+  } else {
+    lines.push(state.explanation);
+    if (state.elsewhere) lines.push(t('feeder.sync_elsewhere'));
+    for (const d of state.devices) {
+      const how = d.upToDate ? 'sync_up_to_date' : d.connected ? 'sync_behind' : 'sync_away';
+      lines.push(`${d.name}: ${t(`feeder.${how}`)}`);
+    }
+    if (state.conflicts) lines.push(t('feeder.sync_conflicts', { n: state.conflicts }));
+    if (state.lastArrival) {
+      lines.push(t('feeder.sync_last', { when: new Date(state.lastArrival).toLocaleString() }));
+    }
+  }
+  $('ortix-sync').textContent = lines.join('\n');
+  $('ortix-share').classList.toggle('hidden', !state.available);
 }
 
 function showFolder(privateFeeds = 0) {
@@ -139,12 +238,17 @@ async function startOrtix() {
       imported.clear();
       showFolder();
       await sync();
+      await showSyncthing();
     } catch {
       $('ortix-folder').textContent = t('feeder.folder_error');
     }
   });
+  $('ortix-share').addEventListener('click', () => ask('ortix').catch(() => {}));
+  $('feeder-ortix-open').addEventListener('click', showSyncthing);
   try {
-    folderName = (await ask('status')).folder || '';
+    const status = await ask('status');
+    folderName = status.folder || '';
+    nativeScreen = !!status.native;
   } catch { return; }
   showFolder();
   $('feeder-ortix-open').classList.remove('hidden');
@@ -152,15 +256,18 @@ async function startOrtix() {
 
 function sync() {
   return serial(async () => {
+    await takeNative();
     try {
       data = await syncFeeder({ store, api: apiFetch });
       setStatus('');
       await shareFolder();
     } catch {
       setStatus(t('feeder.offline'));
+      await markFolder();
     }
     render();
     publishLauncher();
+    keepNative();
   });
 }
 
@@ -510,13 +617,16 @@ async function start() {
   $('import-file').addEventListener('change', (e) => previewFile(e.target.files[0]));
   $('import-confirm').addEventListener('click', runImport);
   window.addEventListener('online', sync);
+  window.addEventListener('ortix-feeder', sync);
 
   await startOrtix();
   // Downloaded articles first, so the page is usable with no network.
   await serial(async () => {
     const saved = await store.get('snapshot');
     if (saved) data = applyPending(saved, (await store.get('pending')) || {});
+    await takeNative();
     render();
+    keepNative();
   });
   await sync();
   const wanted = Number(query.get('item'));

@@ -10,7 +10,7 @@ const { authenticateToken } = require('../middleware/auth');
 const { parseOpml, parseFeed, httpUrl, MAX_ENTRIES } = require('../utils/feederXml');
 const { fetchFeed, fetchImage } = require('../utils/feederFetch');
 const { acceptedType } = require('../utils/feederImages');
-const { exportShared, mergeShared, addSubscription, removeSubscription, MAX_SUBS } = require('../utils/feederShare');
+const { exportShared, mergeShared, addSubscription, removeSubscription, shareKey, MAX_SUBS } = require('../utils/feederShare');
 
 const router = express.Router();
 router.use(authenticateToken);
@@ -56,15 +56,15 @@ function snapshot(userId) {
   `).all(userId).map(r => ({ ...r, folder: JSON.parse(r.folder), error: r.error || '' }));
   // Newest items, plus every saved one however old.
   const items = db.prepare(`
-    SELECT id, feed_url AS url, title, link, author, published_at AS publishedAt, content,
+    SELECT id, feed_url AS url, guid, title, link, author, published_at AS publishedAt, content,
            is_read AS read, is_saved AS saved, read_at AS readAt, saved_at AS savedAt, images
     FROM feeder_items
     WHERE user_id = @userId AND (is_saved = 1 OR id IN (
       SELECT id FROM feeder_items WHERE user_id = @userId
       ORDER BY COALESCE(published_at, fetched_at) DESC, id DESC LIMIT @limit))
     ORDER BY COALESCE(published_at, fetched_at) DESC, id DESC
-  `).all({ userId, limit: SNAPSHOT_ITEMS }).map(r => ({
-    ...r, read: !!r.read, saved: !!r.saved,
+  `).all({ userId, limit: SNAPSHOT_ITEMS }).map(({ guid, ...r }) => ({
+    ...r, key: shareKey({ url: r.url, guid, link: r.link }), read: !!r.read, saved: !!r.saved,
     // Devices get where each picture goes, never where it comes from.
     images: JSON.parse(r.images).map(p => p.at),
   }));

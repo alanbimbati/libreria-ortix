@@ -56,10 +56,91 @@ export async function importFolder({ files, api, done = new Map() }) {
   return changed;
 }
 
+/**
+ * The same JSON with one group, feed or article per line: readable and comparable in any editor,
+ * and only one byte longer per entry, so it stays within the size limits.
+ */
+export function readableDocument(doc) {
+  const fields = Object.entries(doc).map(([name, value]) => {
+    const body = Array.isArray(value) && value.length
+      ? `[\n${value.map(entry => JSON.stringify(entry)).join(',\n')}\n]`
+      : JSON.stringify(value);
+    return `${JSON.stringify(name)}:${body}`;
+  });
+  return `{\n${fields.join(',\n')}\n}\n`;
+}
+
 /** What this installation puts in the folder. */
 export async function folderDocument(api) {
   const { doc, privateFeeds, omitted } = await api('/feeder/shared/export');
-  return { text: JSON.stringify(doc), privateFeeds, omitted };
+  return { text: readableDocument(doc), privateFeeds, omitted };
+}
+
+/**
+ * Write the saved and read marks still waiting for the server into this installation's last
+ * document, so they reach the other devices through the folder anyway. Only articles the server
+ * said can be shared carry a `key`. Returns the new document, or null if there is nothing to add.
+ */
+export function markDocument(text, snapshot, pending) {
+  let doc;
+  try { doc = JSON.parse(text); } catch { doc = null; }
+  if (doc?.format !== 'ortix-feeder' || doc.version !== 1) {
+    doc = { format: 'ortix-feeder', version: 1, folders: [], subs: [], items: [] };
+  }
+  const items = new Map(snapshot.items.map(i => [i.id, i]));
+  const known = new Map(doc.items.map(i => [JSON.stringify([i.url, i.guid]), i]));
+  let changed = false;
+  for (const { id, field, value, at } of Object.values(pending)) {
+    const item = items.get(id);
+    if (!item?.key || (field !== 'read' && field !== 'saved')) continue;
+    const key = JSON.stringify([item.url, item.key]);
+    let entry = known.get(key);
+    if (!entry) {
+      entry = {
+        url: item.url, guid: item.key, title: item.title, link: item.link, author: item.author,
+        publishedAt: item.publishedAt, read: !!item.read, readAt: item.readAt || 0,
+        saved: !!item.saved, savedAt: item.savedAt || 0,
+      };
+      known.set(key, entry);
+      doc.items.push(entry);
+    }
+    if (at <= (entry[`${field}At`] || 0)) continue;
+    entry[field] = value;
+    entry[`${field}At`] = at;
+    changed = true;
+  }
+  return changed ? readableDocument(doc) : null;
+}
+
+const NATIVE_ITEMS = 200;
+const NATIVE_SAVED_MAX = 400;
+const NATIVE_TEXT = 2.5 * 1024 * 1024;
+const NATIVE_PICTURES = 60;
+
+/**
+ * What the app keeps to draw the list and an article by itself, at once: the latest articles and
+ * the saved ones, and which pictures to have (the first of the latest ones, all of the article
+ * being read).
+ */
+export function nativeCopy(snapshot, wanted = 0) {
+  let text = 0;
+  const items = snapshot.items.filter((i, n) => n < NATIVE_ITEMS || i.saved).slice(0, NATIVE_SAVED_MAX)
+    .map(({ id, url, title, link, author, publishedAt, content = '', read, saved, images = [] }) => {
+      text += content.length;
+      return { id, url, title, link, author, publishedAt, read, saved, images, content: text <= NATIVE_TEXT ? content : '' };
+    });
+  const pictures = [];
+  const open = items.find(i => i.id === wanted);
+  if (open) open.images.slice(0, 20).forEach((_, n) => pictures.push([open.id, n]));
+  for (const item of items.filter(i => i.images.length).slice(0, NATIVE_PICTURES)) {
+    if (item !== open) pictures.push([item.id, 0]);
+  }
+  return {
+    folders: snapshot.folders,
+    subs: snapshot.subs.map(({ url, title, folder }) => ({ url, title, folder })),
+    items,
+    pictures,
+  };
 }
 
 export const groupKey = (path) => JSON.stringify(path);

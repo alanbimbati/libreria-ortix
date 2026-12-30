@@ -955,5 +955,14 @@
     "feeder.folder_error":  "No se puede leer la carpeta: elígela de nuevo.",
     "feeder.launcher_show":  "Mostrar en el Launcher",
     "feeder.launcher_help":  "Ortix Launcher sees title, site, date, first words and a small picture, for the groups chosen here.",
+    "feeder.manage":  "Gestionar fuentes y carpeta",
+    "feeder.sync_open":  "Abrir Ortix",
+    "feeder.sync_no_ortix":  "Para compartir la carpeta entre teléfono y PC, instala Ortix y asígnale la carpeta «Libreria».",
+    "feeder.sync_elsewhere":  "El estado de abajo es de la carpeta asignada por Ortix, no de la elegida aquí.",
+    "feeder.sync_up_to_date":  "al día",
+    "feeder.sync_behind":  "conectado, aún no al día",
+    "feeder.sync_away":  "no conectado",
+    "feeder.sync_conflicts":  "Conflictos de Syncthing: {n}. El Feeder lee también las copias.",
+    "feeder.sync_last":  "Último archivo recibido: {when}",
     "feeder.no_group":  "Sin grupo"
 }

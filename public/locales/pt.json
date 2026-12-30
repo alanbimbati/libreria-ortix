@@ -955,5 +955,14 @@
     "feeder.folder_error":  "Não é possível ler a pasta: escolha-a novamente.",
     "feeder.launcher_show":  "Mostrar no Launcher",
     "feeder.launcher_help":  "Ortix Launcher sees title, site, date, first words and a small picture, for the groups chosen here.",
+    "feeder.manage":  "Gerir fontes e pasta",
+    "feeder.sync_open":  "Abrir o Ortix",
+    "feeder.sync_no_ortix":  "Para partilhar a pasta entre telefone e PC, instale o Ortix e atribua a pasta «Libreria».",
+    "feeder.sync_elsewhere":  "O estado abaixo é da pasta atribuída pelo Ortix, não da escolhida aqui.",
+    "feeder.sync_up_to_date":  "atualizado",
+    "feeder.sync_behind":  "ligado, ainda não atualizado",
+    "feeder.sync_away":  "não ligado",
+    "feeder.sync_conflicts":  "Conflitos do Syncthing: {n}. O Feeder também lê as cópias.",
+    "feeder.sync_last":  "Último ficheiro recebido: {when}",
     "feeder.no_group":  "Sem grupo"
 }

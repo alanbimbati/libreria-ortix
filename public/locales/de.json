@@ -955,5 +955,14 @@
     "feeder.folder_error":  "Der Ordner ist nicht lesbar: bitte erneut wählen.",
     "feeder.launcher_show":  "Im Launcher anzeigen",
     "feeder.launcher_help":  "Ortix Launcher sees title, site, date, first words and a small picture, for the groups chosen here.",
+    "feeder.manage":  "Feeds und Ordner verwalten",
+    "feeder.sync_open":  "Ortix öffnen",
+    "feeder.sync_no_ortix":  "Um den Ordner zwischen Telefon und PC zu teilen, installiere Ortix und weise den Ordner „Libreria“ zu.",
+    "feeder.sync_elsewhere":  "Der Status unten betrifft den von Ortix zugewiesenen Ordner, nicht den hier gewählten.",
+    "feeder.sync_up_to_date":  "aktuell",
+    "feeder.sync_behind":  "verbunden, noch nicht aktuell",
+    "feeder.sync_away":  "nicht verbunden",
+    "feeder.sync_conflicts":  "Syncthing-Konflikte: {n}. Der Feeder liest auch die Kopien.",
+    "feeder.sync_last":  "Zuletzt empfangen: {when}",
     "feeder.no_group":  "Ohne Gruppe"
 }

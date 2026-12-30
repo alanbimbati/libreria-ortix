@@ -955,5 +955,14 @@
     "feeder.folder_error":  "Mape ni mogoče prebrati: izberite jo znova.",
     "feeder.launcher_show":  "Pokaži v Launcherju",
     "feeder.launcher_help":  "Ortix Launcher sees title, site, date, first words and a small picture, for the groups chosen here.",
+    "feeder.manage":  "Upravljanje virov in mape",
+    "feeder.sync_open":  "Odpri Ortix",
+    "feeder.sync_no_ortix":  "Za deljenje mape med telefonom in računalnikom namestite Ortix in mu dodelite mapo »Libreria«.",
+    "feeder.sync_elsewhere":  "Spodnje stanje velja za mapo, ki jo je dodelil Ortix, ne za tukaj izbrano.",
+    "feeder.sync_up_to_date":  "usklajeno",
+    "feeder.sync_behind":  "povezano, še ni usklajeno",
+    "feeder.sync_away":  "ni povezano",
+    "feeder.sync_conflicts":  "Spori Syncthing: {n}. Feeder bere tudi kopije.",
+    "feeder.sync_last":  "Zadnja prejeta datoteka: {when}",
     "feeder.no_group":  "Brez skupine"
 }

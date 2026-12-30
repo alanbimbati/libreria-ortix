@@ -955,5 +955,14 @@
     "feeder.folder_error":  "La cartella non è leggibile: sceglila di nuovo.",
     "feeder.launcher_show":  "Mostra nel Launcher",
     "feeder.launcher_help":  "Ortix Launcher vede titolo, sito, data, prime parole e immagine ridotta, per i gruppi scelti qui.",
+    "feeder.manage":  "Gestisci feed e cartella",
+    "feeder.sync_open":  "Apri Ortix",
+    "feeder.sync_no_ortix":  "Per condividere la cartella fra telefono e PC installa Ortix e assegna la cartella «Libreria».",
+    "feeder.sync_elsewhere":  "Lo stato qui sotto riguarda la cartella assegnata da Ortix, diversa da quella scelta.",
+    "feeder.sync_up_to_date":  "allineato",
+    "feeder.sync_behind":  "collegato, non ancora allineato",
+    "feeder.sync_away":  "non collegato",
+    "feeder.sync_conflicts":  "Conflitti di Syncthing: {n}. Il Feeder legge anche le copie.",
+    "feeder.sync_last":  "Ultimo arrivo: {when}",
     "feeder.no_group":  "Senza gruppo"
 }

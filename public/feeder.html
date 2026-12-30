@@ -67,6 +67,7 @@
     .import-label { display: block; padding: 10px 0; overflow-wrap: anywhere; }
     .import-group { font-weight: 600; }
     #feeder-ortix { margin-bottom: 16px; padding: 12px 14px; border-radius: 16px; background: var(--color-surface); }
+    #ortix-sync { white-space: pre-line; }
     #feeder-ortix p { color: var(--color-text-muted); font-size: .9rem; margin: 6px 0; }
   </style>
 </head>
@@ -92,6 +93,8 @@
     <section id="feeder-ortix" class="hidden">
       <p id="ortix-folder" role="status"></p>
       <button type="button" id="ortix-choose" class="btn btn-secondary" data-i18n="feeder.folder_choose">Scegli cartella</button>
+      <p id="ortix-sync" role="status"></p>
+      <button type="button" id="ortix-share" class="btn btn-secondary hidden" data-i18n="feeder.sync_open">Apri Ortix</button>
       <label class="import-label"><input type="checkbox" id="ortix-launcher" /> <span data-i18n="feeder.launcher_show">Mostra nel Launcher</span></label>
       <p data-i18n="feeder.launcher_help">Ortix Launcher vede titolo, sito, data, prime parole e immagine ridotta, per i gruppi scelti qui.</p>
       <ul id="ortix-groups" class="import-list hidden"></ul>

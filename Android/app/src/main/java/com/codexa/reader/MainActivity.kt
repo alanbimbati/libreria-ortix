@@ -16,6 +16,10 @@ import android.os.Bundle
 import android.os.Environment
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewTreeObserver
+import android.widget.FrameLayout
+import android.graphics.drawable.ColorDrawable
+import androidx.core.graphics.ColorUtils
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.URLUtil
@@ -44,6 +48,10 @@ import java.net.URL
 class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
+    private lateinit var root: FrameLayout
+    private var feederScreen: FeederScreen? = null
+    private var feederFromOutside = false
+    private var resumed = false
 
     /** Set to true by the JS bridge when the reader activates volume-key navigation. */
     @Volatile
@@ -87,7 +95,10 @@ class MainActivity : AppCompatActivity() {
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             val url = result.data?.getStringExtra(ServerSelectActivity.RESULT_URL) ?: return@registerForActivityResult
-            if (url != getSavedUrl()) feederBridge.forgetLauncherList()
+            if (url != getSavedUrl()) {
+                feederBridge.forgetAccount()
+                hideFeeder()
+            }
             saveUrl(url)
             feederBridge.attach(webView)
             durableStore.attach(webView, originOf(getSavedUrl()))
@@ -250,28 +261,125 @@ class MainActivity : AppCompatActivity() {
             WebView.setWebContentsDebuggingEnabled(true)
         }
 
-        setContentView(R.layout.activity_main)
-        webView = findViewById(R.id.webView)
-
+        root = FrameLayout(this)
+        setContentView(root)
         onBackPressedDispatcher.addCallback(this, onBackCallback)
 
+        // Asked for the Feeder: draw its list first, and only then start the web engine,
+        // which takes longer than the whole list.
+        if (intent?.action == ACTION_FEEDER && showFeeder(intent)) {
+            val screen = feederScreen!!
+            screen.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    screen.viewTreeObserver.removeOnPreDrawListener(this)
+                    screen.post { if (!isDestroyed) startWeb() }
+                    return true
+                }
+            })
+        } else {
+            startWeb()
+        }
+    }
+
+    private fun startWeb() {
+        layoutInflater.inflate(R.layout.activity_main, root, false).let { root.addView(it, 0) }
+        webView = findViewById(R.id.webView)
         configureWebView()
+        feederBridge.onKept = { feederScreen?.update() }
         feederBridge.attach(webView)
         durableStore.attach(webView, originOf(getSavedUrl()))
 
         val savedUrl = getSavedUrl()
         if (savedUrl != null) {
-            webView.loadUrl(feederUrl(savedUrl, intent) ?: savedUrl, getCustomHeaders())
+            // With the list already on screen the page must not open (and mark) the article too.
+            val url = feederUrl(savedUrl, intent, withItem = feederScreen == null)
+            webView.loadUrl(url ?: savedUrl, getCustomHeaders())
         } else {
             openServerSelect(cancellable = false)
         }
+        if (resumed) webView.onResume()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        val url = getSavedUrl()?.let { feederUrl(it, intent) } ?: return
+        val server = getSavedUrl() ?: return
+        if (intent.action != ACTION_FEEDER) return
+        val native = showFeeder(intent)
+        if (!::webView.isInitialized) return
+        // Already on the Feeder: no need to load it again under the native list.
+        if (native && webView.url?.contains("/feeder.html") == true) return
+        val url = feederUrl(server, intent, withItem = !native) ?: return
         webView.loadUrl(url, getCustomHeaders())
+    }
+
+    private fun showFeeder(intent: Intent) =
+        showFeeder(intent.getStringExtra("folder")?.take(1000), intent.getLongExtra("item", 0L), outside = true)
+
+    /** The native list and article, if there is a copy to show. */
+    private fun showFeeder(folder: String?, item: Long, outside: Boolean): Boolean {
+        val server = getSavedUrl() ?: return false
+        var screen = feederScreen
+        if (screen == null) {
+            screen = FeederScreen(this, FeederLocal(this), server, feederActions)
+            if (!screen.load()) return false
+            root.addView(screen)
+            feederScreen = screen
+        }
+        feederFromOutside = outside
+        screen.show(folder, item)
+        val light = ColorUtils.calculateLuminance((screen.background as ColorDrawable).color) > 0.5
+        WindowInsetsControllerCompat(window, root).isAppearanceLightStatusBars = light
+        ViewCompat.requestApplyInsets(screen)
+        return true
+    }
+
+    private fun hideFeeder() {
+        val screen = feederScreen ?: return
+        root.removeView(screen)
+        screen.release()
+        feederScreen = null
+        feederBridge.wanted = 0
+    }
+
+    private fun tellPage(script: String) {
+        if (::webView.isInitialized) webView.evaluateJavascript(script, null)
+    }
+
+    private val feederActions = object : FeederScreen.Actions {
+        override fun changed() = tellPage("window.dispatchEvent(new Event('ortix-feeder'))")
+
+        override fun wantPictures(article: Long) {
+            feederBridge.wanted = article
+            changed()
+        }
+
+        override fun refresh() {
+            if (::webView.isInitialized && webView.url?.contains("/feeder.html") == true) {
+                tellPage("document.getElementById('feeder-refresh').click()")
+            } else {
+                getSavedUrl()?.let { webView.loadUrl(Uri.parse(it).buildUpon().appendEncodedPath("feeder.html").toString(), getCustomHeaders()) }
+            }
+        }
+
+        // The page underneath has the commands for feeds, import, folder and Launcher.
+        override fun manage() = hideFeeder()
+
+        override fun open(link: String) {
+            if (!link.startsWith("https://") && !link.startsWith("http://")) return
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
+            } catch (e: android.content.ActivityNotFoundException) {
+                // No browser: nothing to open it with.
+            }
+        }
+
+        override fun close() {
+            hideFeeder()
+            getSavedUrl()?.let { if (::webView.isInitialized) webView.loadUrl(it, getCustomHeaders()) }
+            // Asked for by another app: go back to it.
+            if (feederFromOutside) moveTaskToBack(true)
+        }
     }
 
     /**
@@ -279,17 +387,18 @@ class MainActivity : AppCompatActivity() {
      * so the extras are untrusted: they only ever become query values on the configured server.
      * "folder" is a JSON array of group names, "item" the id of an article.
      */
-    private fun feederUrl(server: String, intent: Intent?): String? {
+    private fun feederUrl(server: String, intent: Intent?, withItem: Boolean = true): String? {
         if (intent?.action != ACTION_FEEDER) return null
         val url = Uri.parse(server).buildUpon().appendEncodedPath("feeder.html")
         intent.getStringExtra("folder")?.take(1000)?.let { url.appendQueryParameter("folder", it) }
-        intent.getLongExtra("item", 0L).takeIf { it > 0 }?.let { url.appendQueryParameter("item", it.toString()) }
+        intent.getLongExtra("item", 0L).takeIf { withItem && it > 0 }?.let { url.appendQueryParameter("item", it.toString()) }
         return url.build().toString()
     }
 
     override fun onResume() {
         super.onResume()
-        webView.onResume()
+        resumed = true
+        if (::webView.isInitialized) webView.onResume()
         feederBridge.onResume()
         registerNetworkCallback()
         // Trigger sync in case device was offline while sleeping and is now connected
@@ -298,16 +407,20 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        resumed = false
         // Pause the WebView so its JS timers (clock / battery refresh, etc.) stop while the
         // app is backgrounded — saves power on e-ink devices when the cover is closed.
-        webView.onPause()
+        if (::webView.isInitialized) webView.onPause()
         unregisterNetworkCallback()
     }
 
     override fun onDestroy() {
         // Detach and destroy the WebView to release its resources and avoid leaks.
-        (webView.parent as? android.view.ViewGroup)?.removeView(webView)
-        webView.destroy()
+        feederScreen?.release()
+        if (::webView.isInitialized) {
+            (webView.parent as? android.view.ViewGroup)?.removeView(webView)
+            webView.destroy()
+        }
         feederBridge.close()
         super.onDestroy()
     }
@@ -339,7 +452,7 @@ class MainActivity : AppCompatActivity() {
         networkCallback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
                 // Small delay to let the network fully settle before making API calls
-                webView.postDelayed({ if (isOnReader()) triggerNetworkRestoreSync() }, 2000)
+                window.decorView.postDelayed({ if (isOnReader()) triggerNetworkRestoreSync() }, 2000)
             }
         }
         connectivityManager?.registerNetworkCallback(request, networkCallback!!)
@@ -351,7 +464,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun isOnReader(): Boolean =
-        webView.url?.contains("/reader.html", ignoreCase = true) == true
+        ::webView.isInitialized && webView.url?.contains("/reader.html", ignoreCase = true) == true
 
     private fun triggerNetworkRestoreSync() {
         runOnUiThread {
@@ -370,6 +483,11 @@ class MainActivity : AppCompatActivity() {
     //   so the callback stays enabled at all times to consume the gesture.
     private val onBackCallback = object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() {
+            feederScreen?.let {
+                if (!it.back()) feederActions.close()
+                return
+            }
+            if (!::webView.isInitialized) return
             val currentUrl = webView.url ?: ""
             if (currentUrl.contains("/reader.html", ignoreCase = true)) {
                 return
@@ -498,6 +616,10 @@ class MainActivity : AppCompatActivity() {
                 // replaced reader.html itself (one long unpaginated page, no reader chrome).
                 // Sub-frames are never ours to redirect: let the WebView load them in place.
                 if (!request.isForMainFrame) return false
+                // The Feeder asked for from the library: its list shows while the page loads.
+                if (request.url.path?.endsWith("/feeder.html") == true &&
+                    originOf(url) == originOf(getSavedUrl())
+                ) showFeeder(request.url.getQueryParameter("folder"), 0, outside = false)
                 // Any navigation to a host other than the configured Codexa server
                 // (e.g. a "View on BookOrbit" link) should open in the system browser
                 // instead of loading inside this app's WebView — UNLESS it's part of an
@@ -578,7 +700,10 @@ class MainActivity : AppCompatActivity() {
                 super.onPageStarted(view, url, favicon)
                 volumeKeyModeEnabled = false
                 // Signed out: the Launcher stops showing that account's titles.
-                if (Uri.parse(url).path?.endsWith("/login.html") == true) feederBridge.forgetLauncherList()
+                if (Uri.parse(url).path?.endsWith("/login.html") == true) {
+                    feederBridge.forgetAccount()
+                    hideFeeder()
+                }
                 // Exit immersive mode when navigating away from reader
                 val isReader = url.contains("/reader.html", ignoreCase = true)
                 runOnUiThread { setImmersiveMode(isReader) }

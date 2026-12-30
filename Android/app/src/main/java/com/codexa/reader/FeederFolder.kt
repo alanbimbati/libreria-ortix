@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 
@@ -30,25 +31,43 @@ class FeederFolder(private val context: Context, private val location: String) {
             .mapNotNull { (name, open) -> text(open)?.let { name to it } }
     }
 
-    /** Writes this installation's file, only when its content changes. */
+    /**
+     * Writes this installation's file, only when its content changes: first a temporary file,
+     * then a rename, so nobody ever reads half of it. Syncthing never sends files called
+     * ".syncthing.*.tmp".
+     */
     fun write(name: String, content: String) {
         val bytes = content.toByteArray(Charsets.UTF_8)
         if (bytes.size > MAX_BYTES) throw IOException("too large")
+        val temporary = ".syncthing.$name.tmp"
         if (tree == null) {
             val file = File(location, name)
             if (file.isFile && file.readText() == content) return
-            file.writeBytes(bytes)
+            val part = File(location, temporary)
+            try {
+                FileOutputStream(part).use {
+                    it.write(bytes)
+                    it.fd.sync()
+                }
+                if (!part.renameTo(file)) throw IOException("rename")
+            } finally {
+                part.delete()
+            }
             return
         }
-        var uri = children().firstOrNull { it.first == name }?.second
-        if (uri != null && text { context.contentResolver.openInputStream(uri!!) } == content) return
-        if (uri == null) {
-            val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-            uri = DocumentsContract.createDocument(context.contentResolver, parent, "application/json", name)
-                ?: throw IOException("create")
-        }
-        // "wt" truncates: without it a shorter content would keep the old tail.
-        context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) } ?: throw IOException("write")
+        val found = children()
+        val old = found.firstOrNull { it.first == name }?.second
+        if (old != null && text { context.contentResolver.openInputStream(old) } == content) return
+        val resolver = context.contentResolver
+        found.filter { it.first == temporary }.forEach { DocumentsContract.deleteDocument(resolver, it.second) }
+        val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+        // This type adds no extension to the name.
+        val part = DocumentsContract.createDocument(resolver, parent, "application/octet-stream", temporary)
+            ?: throw IOException("create")
+        resolver.openOutputStream(part, "wt")?.use { it.write(bytes) } ?: throw IOException("write")
+        // A document tree cannot rename over a file: if it stops here, the next write restores it.
+        if (old != null && !DocumentsContract.deleteDocument(resolver, old)) throw IOException("replace")
+        DocumentsContract.renameDocument(resolver, part, name) ?: throw IOException("rename")
     }
 
     private fun children(): List<Pair<String, Uri>> {

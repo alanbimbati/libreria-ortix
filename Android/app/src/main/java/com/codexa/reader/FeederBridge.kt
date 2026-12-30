@@ -23,7 +23,12 @@ class FeederBridge(private val activity: AppCompatActivity, private val server: 
     private val worker = Executors.newSingleThreadExecutor()
     private val centro by lazy { CentroOrtix(activity) }
     private val store by lazy { FeederStore(activity) }
+    private val local by lazy { FeederLocal(activity) }
     private var attached = false
+    /** The article open on the native screen, whose pictures the page is asked for. */
+    var wanted = 0L
+    /** The page stored a newer copy, or a picture of the wanted article. */
+    var onKept: () -> Unit = {}
     private var asking: Request? = null
     private var picking: Request? = null
 
@@ -77,8 +82,10 @@ class FeederBridge(private val activity: AppCompatActivity, private val server: 
 
     fun close() = worker.shutdown()
 
-    fun forgetLauncherList() {
+    /** Signed out, or another server: nothing of that account is shown any more. */
+    fun forgetAccount() {
         store.clearPublished()
+        local.forget()
     }
 
     private fun handle(data: String?, reply: JavaScriptReplyProxy) {
@@ -92,14 +99,36 @@ class FeederBridge(private val activity: AppCompatActivity, private val server: 
         if (user.isEmpty() || user.length > 200 || address == null) return
         val request = Request(message.optInt("id"), "$address|$user", reply)
         when (message.optString("type")) {
-            "status" -> answerFolder(request)
+            // A folder Ortix has already given this app is used without asking again.
+            "keep" -> work(request) {
+                val missing = local.keep(address, user, message.getJSONObject("data"))
+                answer(request, JSONObject().put("missing", missing))
+                activity.runOnUiThread { onKept() }
+            }
+            "keepImage" -> work(request) {
+                val article = message.optLong("article")
+                local.setPicture(article, message.optInt("n"), message.optString("data"))
+                answer(request, JSONObject())
+                if (article == wanted) activity.runOnUiThread { onKept() }
+            }
+            // Marks made on the native screen: the page takes them over, then says so.
+            "changes" -> work(request) {
+                message.optJSONArray("done")?.let { local.taken(user, it) }
+                answer(request, JSONObject().put("changes", local.changes(user)).put("want", wanted))
+            }
+            "status" -> work(request) {
+                if (store.folder(request.account).isEmpty()) useAssigned(request, centro.stato())
+                answerFolder(request)
+            }
+            "syncthing" -> work(request) { answer(request, syncthing(request.account)) }
+            "ortix" -> openOrtix(request)
             "choose" -> choose(request)
             "read" -> work(request) {
                 val files = JSONArray()
                 folder(request.account).read().forEach { (name, text) ->
                     files.put(JSONObject().put("name", name).put("text", text))
                 }
-                answer(request, JSONObject().put("files", files))
+                answer(request, JSONObject().put("files", files).put("own", store.fileName(request.account)))
             }
             "write" -> work(request) {
                 folder(request.account).write(store.fileName(request.account), message.getString("text"))
@@ -136,6 +165,35 @@ class FeederBridge(private val activity: AppCompatActivity, private val server: 
         }
     }
 
+    /** What Ortix says about Syncthing and its folder for this app. */
+    private fun syncthing(account: String): JSONObject {
+        val state = centro.stato()
+        val out = JSONObject().put("available", state.disponibile)
+        if (!state.disponibile) return out
+        val devices = JSONArray()
+        centro.dispositivi().forEach {
+            devices.put(JSONObject().put("name", it.nome).put("connected", it.collegato).put("upToDate", it.aggiornato))
+        }
+        // The folder chosen here may be another one than the one Ortix describes.
+        val chosen = store.folder(account)
+        val elsewhere = state.assegnata && chosen.isNotEmpty() &&
+            chosen != state.percorso && chosen != state.uri?.toString()
+        return out.put("explanation", state.spiegazione).put("assigned", state.assegnata)
+            .put("elsewhere", elsewhere).put("devices", devices)
+            .put("conflicts", state.conflitti).put("lastArrival", state.ultimoArrivo)
+    }
+
+    /** Ortix's screen to choose the devices to share with, or else Ortix itself. */
+    private fun openOrtix(request: Request) = work(request) {
+        activity.runOnUiThread {
+            if (!centro.richiediCondivisione(activity)) {
+                activity.packageManager.getLaunchIntentForPackage(CentroOrtix.PACCHETTO)
+                    ?.let { activity.startActivity(it) }
+            }
+        }
+        answer(request, JSONObject())
+    }
+
     private fun useAssigned(request: Request, state: CentroOrtix.Stato): Boolean {
         if (!state.assegnata) return false
         val access = centro.accesso(state) ?: return false
@@ -152,7 +210,8 @@ class FeederBridge(private val activity: AppCompatActivity, private val server: 
 
     private fun answerFolder(request: Request) = work(request) {
         val name = if (store.folder(request.account).isEmpty()) "" else folder(request.account).name
-        answer(request, JSONObject().put("folder", name))
+        // "native": this app has its own list and Syncthing status.
+        answer(request, JSONObject().put("folder", name).put("native", true))
     }
 
     private fun work(request: Request, job: () -> Unit) {

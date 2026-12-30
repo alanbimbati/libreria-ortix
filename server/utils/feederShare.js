@@ -39,6 +39,14 @@ function secretUrl(value, strict = false) {
 
 const scrub = (text) => text.replace(/https?:\/\/[^\s"'<>]+/gi, (u) => (secretUrl(u) ? '…' : u));
 
+/**
+ * What a device needs to write a saved or read mark in the folder by itself, while the server
+ * cannot be reached: the article's identifier, or nothing when the article must not be shared.
+ */
+function shareKey({ url, guid, link }) {
+  return secretUrl(url, true) || secretUrl(guid) || secretUrl(link) ? null : guid;
+}
+
 // ── Local changes ────────────────────────────────────────────────────────────
 
 /** Adds a subscription if missing. A new one is stamped after any earlier removal. */
@@ -210,4 +218,4 @@ function mergeShared(userId, doc, now = Date.now()) {
   })();
 }
 
-module.exports = { exportShared, mergeShared, addSubscription, removeSubscription, secretUrl, MAX_SUBS };
+module.exports = { exportShared, mergeShared, shareKey, addSubscription, removeSubscription, secretUrl, MAX_SUBS };
