@@ -113,6 +113,8 @@ class MainActivity : AppCompatActivity() {
             // (or the server itself) in ServerSelectActivity, before loading the new URL.
             injectCustomHeadersScript()
             webView.loadUrl(url, getCustomHeaders())
+        } else if (result.resultCode == ServerSelectActivity.RESULT_LEAVE) {
+            finish()
         } else if (getSavedUrl() == null) {
             // First run and user somehow cancelled — show it again (non-cancellable)
             openServerSelect(cancellable = false)
@@ -286,6 +288,12 @@ class MainActivity : AppCompatActivity() {
         webView = findViewById(R.id.webView)
         configureWebView()
         feederBridge.onKept = { feederScreen?.update() }
+        feederBridge.onFolder = {
+            if (webView.url?.contains("/feeder.html") == true) webView.reload()
+        }
+        feederBridge.onSync = { script ->
+            if (webView.url?.contains("/feeder.html") == true) tellPage(script)
+        }
         feederBridge.attach(webView)
         durableStore.attach(webView, originOf(getSavedUrl()))
 
@@ -318,6 +326,8 @@ class MainActivity : AppCompatActivity() {
 
     /** The native list and article, if there is a copy to show. */
     private fun showFeeder(folder: String?, item: Long, outside: Boolean): Boolean {
+        // Remembered even without a list to show: «back» on the Feeder page goes back to the caller.
+        feederFromOutside = outside
         val server = getSavedUrl() ?: return false
         var screen = feederScreen
         if (screen == null) {
@@ -326,7 +336,6 @@ class MainActivity : AppCompatActivity() {
             root.addView(screen)
             feederScreen = screen
         }
-        feederFromOutside = outside
         screen.show(folder, item)
         val light = ColorUtils.calculateLuminance((screen.background as ColorDrawable).color) > 0.5
         WindowInsetsControllerCompat(window, root).isAppearanceLightStatusBars = light
@@ -411,6 +420,7 @@ class MainActivity : AppCompatActivity() {
         // Pause the WebView so its JS timers (clock / battery refresh, etc.) stop while the
         // app is backgrounded — saves power on e-ink devices when the cover is closed.
         if (::webView.isInitialized) webView.onPause()
+        feederBridge.onPause()
         unregisterNetworkCallback()
     }
 
@@ -490,6 +500,11 @@ class MainActivity : AppCompatActivity() {
             if (!::webView.isInitialized) return
             val currentUrl = webView.url ?: ""
             if (currentUrl.contains("/reader.html", ignoreCase = true)) {
+                return
+            }
+            // Asked for by another app, and the list was not ready: back to that app.
+            if (feederFromOutside && Uri.parse(currentUrl).path?.endsWith("/feeder.html") != false) {
+                moveTaskToBack(true)
                 return
             }
             val now = System.currentTimeMillis()

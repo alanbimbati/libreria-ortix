@@ -115,7 +115,9 @@ class FeederScreen(
         val more = icon(R.drawable.ic_feeder_more, "menu") {}
         more.setOnClickListener {
             PopupMenu(context, it).apply {
-                menu.add(label("manage"))
+                // A page whose cached words predate this one gives back the bare key.
+                val manage = label("manage").takeUnless { it.isEmpty() || it.startsWith("feeder.") }
+                menu.add(manage ?: context.getString(R.string.feeder_manage))
                 setOnMenuItemClickListener { actions.manage(); true }
             }.show()
         }

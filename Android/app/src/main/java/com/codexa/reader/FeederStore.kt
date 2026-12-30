@@ -24,6 +24,11 @@ class FeederStore(context: Context) {
 
     fun setFolder(account: String, folder: String) = update(account) { put("folder", folder) }
 
+    /** Ortix's folder is proposed once; after that it is in the folder section. */
+    fun offered(account: String): Boolean = entry(account).optBoolean("offered")
+
+    fun setOffered(account: String) = update(account) { put("offered", true) }
+
     /** Random: the shared folder never learns the server or the account. */
     fun fileName(account: String): String {
         val id = entry(account).optString("id").ifEmpty {

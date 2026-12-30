@@ -23,16 +23,22 @@ class ServerSelectActivity : AppCompatActivity() {
         const val EXTRA_INITIAL_URL = "initial_url"
         const val RESULT_URL        = "result_url"
         const val PREF_HEADERS      = "custom_headers"
+        /** No server chosen yet and «back» pressed: leave the app. */
+        const val RESULT_LEAVE      = Activity.RESULT_FIRST_USER
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_server_select)
 
-        // Back is disabled — use Connect to confirm or the Cancel button to dismiss.
-        // An always-enabled callback that does nothing consumes the back gesture.
+        // Changing server: «back» does nothing, use Connect or Cancel. With no server yet
+        // there is nothing behind this screen, so «back» returns to whoever opened the app.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() { /* intentionally no-op */ }
+            override fun handleOnBackPressed() {
+                if (intent.getBooleanExtra("cancellable", false)) return
+                setResult(RESULT_LEAVE)
+                finish()
+            }
         })
 
         val etUrl          = findViewById<EditText>(R.id.et_url)

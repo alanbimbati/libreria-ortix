@@ -957,7 +957,7 @@
     "feeder.launcher_help":  "Ortix Launcher sees title, site, date, first words and a small picture, for the groups chosen here.",
     "feeder.manage":  "管理订阅源和文件夹",
     "feeder.sync_open":  "打开 Ortix",
-    "feeder.sync_no_ortix":  "要在手机和电脑之间共享文件夹，请安装 Ortix 并为其指定“Libreria”文件夹。",
+    "feeder.sync_no_ortix":  "同步\n要让这些数据在你的设备上保持一致，需要安装 Ortix 应用。",
     "feeder.sync_elsewhere":  "下面的状态属于 Ortix 指定的文件夹，而不是这里选择的文件夹。",
     "feeder.sync_up_to_date":  "已同步",
     "feeder.sync_behind":  "已连接，尚未同步",

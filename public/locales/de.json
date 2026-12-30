@@ -957,7 +957,7 @@
     "feeder.launcher_help":  "Ortix Launcher sees title, site, date, first words and a small picture, for the groups chosen here.",
     "feeder.manage":  "Feeds und Ordner verwalten",
     "feeder.sync_open":  "Ortix öffnen",
-    "feeder.sync_no_ortix":  "Um den Ordner zwischen Telefon und PC zu teilen, installiere Ortix und weise den Ordner „Libreria“ zu.",
+    "feeder.sync_no_ortix":  "Synchronisierung\nDamit diese Daten auf deinen Geräten gleich bleiben, brauchst du die App Ortix.",
     "feeder.sync_elsewhere":  "Der Status unten betrifft den von Ortix zugewiesenen Ordner, nicht den hier gewählten.",
     "feeder.sync_up_to_date":  "aktuell",
     "feeder.sync_behind":  "verbunden, noch nicht aktuell",

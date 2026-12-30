@@ -19,4 +19,35 @@
     <string name="not_codexa_message">The page at %1$s isn\'t a Codexa server. Check that you entered the right server address.</string>
     <string name="not_codexa_change">Change server</string>
     <string name="not_codexa_continue">Continue anyway</string>
+    <string name="sync_title">Sync</string>
+    <string name="sync_no_folder">No folder</string>
+    <string name="sync_not_linked">Not linked</string>
+    <string name="sync_waiting_peer">Shared · waiting</string>
+    <string name="sync_running">Syncing</string>
+    <string name="sync_done">✓ Synced</string>
+    <string name="sync_off">Sync is off</string>
+    <string name="sync_on_hold">Sync on hold</string>
+    <string name="sync_error">Sync problem</string>
+    <string name="sync_ignored">Excluded from sync</string>
+    <string name="sync_unknown">Status not available</string>
+    <string name="sync_up_to_date">up to date now</string>
+    <string name="sync_behind">connected, not up to date yet</string>
+    <string name="sync_away">not connected</string>
+    <string name="sync_silent">Ortix does not answer. Open it once and come back; if that is not enough, update it.</string>
+    <string name="sync_refused">I could not open Ortix. Open it and try again.</string>
+    <string name="sync_elsewhere">The status below is about the folder Ortix assigned, not the one chosen here.</string>
+    <string name="sync_last">Last file received: %s</string>
+    <string name="sync_not_backup">This is not a backup: what you delete here disappears there too.</string>
+    <plurals name="sync_conflicts">
+        <item quantity="one">1 conflict</item>
+        <item quantity="other">%d conflicts</item>
+    </plurals>
+    <string name="feeder_manage">Manage feeds and folder</string>
+    <string name="folder_offer_title">Ortix/Libreria folder</string>
+    <string name="folder_offer_message">News, sources and saved articles also go to the Ortix/Libreria folder: from Ortix you can share it with another device or person. What is already there stays where it is. Books live on your server and do not travel with this folder.\n\nYou confirm on the Ortix screen.</string>
+    <string name="folder_offer_yes">Use the folder</string>
+    <string name="folder_offer_no">Not now</string>
+    <string name="sync_share">Share</string>
+    <string name="sync_open">Open Ortix</string>
+    <string name="sync_books">News, sources and saved articles live here. Books are on the server and do not travel with this folder.</string>
 </resources>

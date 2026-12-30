@@ -16,8 +16,22 @@ class FeederFolder(private val context: Context, private val location: String) {
     private val tree: Uri? = if (location.startsWith("content://")) Uri.parse(location) else null
 
     val name: String
-        get() = tree?.let { DocumentsContract.getTreeDocumentId(it).substringAfterLast('/').substringAfterLast(':') }
-            ?.ifEmpty { "Ortix" } ?: File(location).name
+        get() = tree?.let { shownName(it) } ?: File(location).name
+
+    /** Ortix's document ids carry no folder name, so ask for it. */
+    private fun shownName(tree: Uri): String {
+        val id = DocumentsContract.getTreeDocumentId(tree)
+        val asked = try {
+            context.contentResolver.query(
+                DocumentsContract.buildDocumentUriUsingTree(tree, id),
+                arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null
+            )?.use { if (it.moveToFirst()) it.getString(0) else null }
+        } catch (e: Exception) {
+            null
+        }
+        return asked?.ifEmpty { null }
+            ?: id.substringAfterLast('/').substringAfterLast(':').ifEmpty { "Ortix" }
+    }
 
     /** Name and content of every readable file; too large ones are left out. */
     fun read(): List<Pair<String, String>> {

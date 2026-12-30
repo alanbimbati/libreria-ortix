@@ -18,4 +18,35 @@
     <string name="not_codexa_message">La pagina su %1$s non è un server Codexa. Controlla di aver inserito l\'indirizzo del server corretto.</string>
     <string name="not_codexa_change">Cambia server</string>
     <string name="not_codexa_continue">Continua comunque</string>
+    <string name="sync_title">Sincronizzazione</string>
+    <string name="sync_no_folder">Nessuna cartella</string>
+    <string name="sync_not_linked">Non collegata</string>
+    <string name="sync_waiting_peer">Condivisa · in attesa</string>
+    <string name="sync_running">Sincronizzazione in corso</string>
+    <string name="sync_done">✓ Sincronizzata</string>
+    <string name="sync_off">Sincronizzazione spenta</string>
+    <string name="sync_on_hold">Sincronizzazione in attesa</string>
+    <string name="sync_error">Problema con la sincronizzazione</string>
+    <string name="sync_ignored">Esclusa dalla sincronizzazione</string>
+    <string name="sync_unknown">Stato non disponibile</string>
+    <string name="sync_up_to_date">allineato adesso</string>
+    <string name="sync_behind">collegato, non ancora allineato</string>
+    <string name="sync_away">non collegato</string>
+    <string name="sync_silent">Ortix non risponde. Aprilo una volta e torna qui; se non basta, aggiornalo.</string>
+    <string name="sync_refused">Non sono riuscito ad aprire Ortix. Aprilo e riprova.</string>
+    <string name="sync_elsewhere">Lo stato qui sotto riguarda la cartella assegnata da Ortix, diversa da quella scelta.</string>
+    <string name="sync_last">Ultimo arrivo: %s</string>
+    <string name="sync_not_backup">Non è una copia di sicurezza: quello che elimini qui sparisce anche di là.</string>
+    <plurals name="sync_conflicts">
+        <item quantity="one">1 conflitto</item>
+        <item quantity="other">%d conflitti</item>
+    </plurals>
+    <string name="feeder_manage">Gestisci feed e cartella</string>
+    <string name="folder_offer_title">Cartella Ortix/Libreria</string>
+    <string name="folder_offer_message">Notizie, fonti e articoli salvati vanno anche nella cartella Ortix/Libreria: da Ortix puoi condividerla con un altro dispositivo o con un\'altra persona. Quello che c\'è già resta dov\'è. I libri stanno sul tuo server e non viaggiano con questa cartella.\n\nLa conferma si fa nella schermata di Ortix.</string>
+    <string name="folder_offer_yes">Usa la cartella</string>
+    <string name="folder_offer_no">Non ora</string>
+    <string name="sync_share">Condividi</string>
+    <string name="sync_open">Apri Ortix</string>
+    <string name="sync_books">Qui stanno notizie, fonti e articoli salvati. I libri stanno sul server e non viaggiano con questa cartella.</string>
 </resources>
